@@ -24,7 +24,7 @@
     doorAngleCur: 0,
     hiddenCats: new Set(),
     hiddenParts: new Set(),
-    partMode: "tree",       // "tree" | "list"
+    partMode: "tree",       // "tree" | "list" | "photo"
     activeTab: "parts"
   };
 
@@ -94,7 +94,7 @@
     return bytes.buffer;
   }
 
-  function parseGlbAndBuild(arrayBuffer) {
+  function readGlbRoots(arrayBuffer) {
     var dv = new DataView(arrayBuffer);
     var magic = dv.getUint32(0, true);
     var version = dv.getUint32(4, true);
@@ -205,7 +205,18 @@
 
     var sceneIdx = gltf.scene !== undefined ? gltf.scene : 0;
     var rootNodes = gltf.scenes[sceneIdx].nodes || [];
-    rootNodes.forEach(function (ni) { modelRoot.add(nodeObjs[ni]); });
+    return rootNodes.map(function (ni) { return nodeObjs[ni]; });
+  }
+
+  // 两个视图使用同一个离线 GLB 解析器，各自管理模型实例和镜头。
+  window.readTurnstileMeshes = function (encoded) {
+    return readGlbRoots(base64ToArrayBuffer(encoded));
+  };
+
+  function parseGlbAndBuild(arrayBuffer) {
+    var roots = readGlbRoots(arrayBuffer);
+    roots.forEach(function (root) { modelRoot.add(root); });
+    var nodeCount = 0;
 
     // 建立交互索引（兼容单材质 Mesh 与多材质 Group，避免 #5/#1/#95/#113 失绑！）
     function registerPartSubtree(rootObj, partId) {
@@ -246,6 +257,7 @@
     }
 
     modelRoot.traverse(function (o) {
+      if (o !== modelRoot) nodeCount++;
       if (o.name === "LeftWingGroup") { leftWingGrp = o; leftWingInitY = o.rotation.y; }
       if (o.name === "RightWingGroup") { rightWingGrp = o; rightWingInitY = o.rotation.y; }
 
@@ -259,7 +271,7 @@
     });
 
     return {
-      nodes: nodeObjs.length,
+      nodes: nodeCount,
       mappedParts: Object.keys(meshesByPart).length
     };
   }
@@ -294,7 +306,7 @@
       if (entry.obj.parent !== (id === 13 ? leftWingGrp : rightWingGrp)) return false;
     }
     // 成对的机芯用一侧展示细节，避免两个很小的部件相距半个屏幕。
-    if (id >= 17 && id <= 29 && entry.obj.name.endsWith("__Right")) return false;
+    if (((id >= 17 && id <= 29) || id === 170) && entry.obj.name.endsWith("__Right")) return false;
     if ((id === 26 || id === 30) && entry.obj.parent === rightWingGrp) return false;
     return assemblies[id] ? assemblies[id].includes(entry.partId) : id === entry.partId;
   }
@@ -411,6 +423,14 @@
     if ([13,14,26,30,47,48,49,55,56,57,59,61,63,73,75,128,141].includes(id)) {
       camCtrl.goalTheta = 0.29;
       camCtrl.goalPhi = id >= 47 && id <= 49 ? 0.58 : 1.37;
+    }
+    if (id === 170) {
+      camCtrl.goalTheta = 1.02;
+      camCtrl.goalPhi = 0.92;
+    }
+    if ([60,93,95,109,168].includes(id)) {
+      camCtrl.goalTheta = side * 1.42;
+      camCtrl.goalPhi = 1.44;
     }
     if (id === 17) camCtrl.goalTheta = 2.58;
     if ([18,19,20,21,22,24,47,69,178].includes(id)) {
@@ -603,12 +623,14 @@
     var listBox = document.getElementById("partList");
     var toolBtns = document.getElementById("treeToolBtns");
     if (treeBox) treeBox.style.display = (state.partMode === "tree") ? "" : "none";
-    if (listBox) listBox.style.display = (state.partMode === "list") ? "" : "none";
+    if (listBox) listBox.style.display = (state.partMode === "tree") ? "none" : "";
     if (toolBtns) toolBtns.style.display = (state.partMode === "tree") ? "flex" : "none";
     if (state.partMode === "tree") { renderPartsTree(!!forceOpen); return; }
 
     var q = state.searchQuery.trim().toLowerCase();
+    var photoMode = state.partMode === "photo";
     var filtered = DATA.parts.filter(function (p) {
+      if (photoMode && !window.TurnstilePhotos.hasPart(p.id)) return false;
       if (state.activeCat !== 0 && p.cat !== state.activeCat) return false;
       if (q) {
         var hay = (p.id + " " + p.name + " " + p.desc + " " + p.loc + " " + CAT_MAP[p.cat].full).toLowerCase();
@@ -616,13 +638,15 @@
       }
       return true;
     });
-    document.getElementById("partCountHint").textContent = "扁平列表 · 命中 " + filtered.length + " / 192 项（单击定位，双击分类胶囊切换 3D 显隐）";
+    document.getElementById("partCountHint").textContent = photoMode
+      ? "实拍外形参考 · " + filtered.length + " 项 · 点击看特写，选中详情可对照原图"
+      : "扁平列表 · 命中 " + filtered.length + " / 192 项（单击定位，双击分类胶囊切换 3D 显隐）";
     listBox.innerHTML = filtered.map(function (p) {
       var vis = isPartVisible(p);
       var badge = p.opt ? '<span class="pr-badge b-opt">选配</span>' : (p.shell ? '<span class="pr-badge b-shell">外壳</span>' : '<span class="pr-badge b-std">标配</span>');
       return '<div class="part-row ' + (state.selectedId === p.id ? "selected" : "") + (vis ? "" : " is-hidden") + '" data-id="' + p.id + '">'
         + '<div class="pr-left"><div class="pr-top"><span class="pr-no">#' + String(p.id).padStart(3, "0") + '</span><span class="pr-name">' + esc(p.name) + '</span></div>'
-        + '<div class="pr-desc">' + esc(p.desc) + ' · ' + esc(p.loc) + '</div></div>'
+        + '<div class="pr-desc">' + esc(photoMode ? DATA.modelSources[p.id] : p.desc + ' · ' + p.loc) + '</div></div>'
         + badge + '</div>';
     }).join("");
     listBox.querySelectorAll(".part-row").forEach(function (el) {
@@ -667,6 +691,7 @@
       + '<div class="card"><h3>10 个核心必记（点击直达）</h3><ol class="core10-list">'
       + DATA.core10.map(function (c) { return '<li data-jump="' + c[0] + '">#' + String(c[0]).padStart(3, "0") + " · " + esc(c[1]) + '</li>'; }).join("")
       + '</ol></div>';
+    window.TurnstilePhotos.addReference(box, p.id);
     document.getElementById("btnFocusPart").addEventListener("click", function () { focusPart(p.id); });
     document.getElementById("btnToggleCat").addEventListener("click", function () {
       leaveFocus();
@@ -913,6 +938,12 @@
 
   document.getElementById("btnResetAll").addEventListener("click", function () {
     state.selectedId = null;
+    if (state.partMode === "photo") {
+      state.partMode = "tree";
+      document.querySelectorAll("[data-pmode]").forEach(function (b) {
+        b.classList.toggle("active", b.dataset.pmode === "tree");
+      });
+    }
     state.activeCat = 0;
     state.searchQuery = "";
     state.hiddenCats.clear();
@@ -946,6 +977,12 @@
   document.querySelectorAll("[data-pmode]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       state.partMode = btn.dataset.pmode;
+      if (state.partMode === "photo") {
+        state.activeCat = 0;
+        state.searchQuery = "";
+        document.getElementById("partSearch").value = "";
+        renderCatPills();
+      }
       document.querySelectorAll("[data-pmode]").forEach(function (b) { b.classList.toggle("active", b.dataset.pmode === state.partMode); });
       renderPartsList();
     });
@@ -960,6 +997,9 @@
     var is3d = (page === "3d");
     var isComm = (page === "comm");
     var isRs3d = (page === "rs3d");
+    var isPhotos = (page === "photos");
+    document.getElementById("page-photos").hidden = !isPhotos;
+    if (isPhotos) window.TurnstilePhotos.start();
     document.getElementById("page-3d").classList.toggle("hidden-page", !is3d);
     document.getElementById("page-comm").classList.toggle("active", isComm);
     var rsEl = document.getElementById("page-rs3d");
@@ -975,13 +1015,12 @@
     if (window.RS3D_LAB) window.RS3D_LAB.setActive(isRs3d);
     if (is3d) resize();
   }
-  if (location.hash === "#comm") switchPage("comm");
-  else if (location.hash === "#rs3d") switchPage("rs3d");
-  window.addEventListener("hashchange", function () {
-    if (location.hash === "#comm") switchPage("comm");
-    else if (location.hash === "#rs3d") switchPage("rs3d");
-    else switchPage("3d");
-  });
+  function openHashPage() {
+    var page = location.hash.slice(1);
+    switchPage(["comm", "rs3d", "photos"].includes(page) ? page : "3d");
+  }
+  if (location.hash) openHashPage();
+  window.addEventListener("hashchange", openHashPage);
   window.SWITCH_TURNSTILE_PAGE = switchPage;
   document.querySelectorAll(".page-tab").forEach(function (b) {
     b.addEventListener("click", function () { switchPage(b.dataset.page); });

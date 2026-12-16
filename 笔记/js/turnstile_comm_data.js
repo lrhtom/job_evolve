@@ -78,6 +78,7 @@
   const overview = {
     title: "#001 Linux 主控板", partId: 1, proto: "tcp",
     dir: "接收 IPC 指令，向 IPC 上报事件，通过串口对接 TD 等部件。",
+    method: "网络通信（TCP/IP、HTTP，RJ45 以太网）+ 多路异步串口（UART；具体 RS-232 / RS-485 物理层按外设区分）",
     params: "GateAgent 监听 TCP 18002 和 16002。板载 manage_service 监听 HTTP 8080。",
     format: "18002 传输 eGate JSON。各外设使用自己的协议。",
     source: "RK3566 设备摸底笔记 · CH-1 双门配置",
@@ -90,6 +91,7 @@
     {
       id: "e-ipc-linux", from: "ipc", to: "linux", port: -46, both: true, proto: "tcp", tag: "TCP 18002", partId: 1, relatedParts: [76, 161],
       dir: "IPC 主动连接 GateAgent，发送命令并接收应答和事件。",
+      method: "网络通信 · TCP/IP 长连接（RJ45 以太网 · eGate v1.2 JSON 协议）",
       params: "TCP 18002 · UTF-8 JSON 流。MY_IPC 按完整 JSON 对象解码，一次读取可能只收到半条或多条消息。",
       format: "心跳 data 为对象，开关门 data 为数组。",
       source: "eGate v1.2 第 2、5、15 页 · MY_IPC / gate.go、ipc.go",
@@ -109,6 +111,7 @@
     {
       id: "e-cloud-ipc", from: "ipc", to: "cloud", route: "vertical", both: true, proto: "https", tag: "HTTPS", partId: null,
       dir: "IPC 发起查票和核销，票务平台返回结果。",
+      method: "网络通信 · HTTPS / TLS（RESTful API · Supplier API v3.2 + Bearer 鉴权）",
       params: "Supplier API v3.2 · HTTPS · Bearer 认证。示例省略凭证。",
       format: "GET 查票，POST 提交 JSON 核销请求。",
       source: "MY_IPC / ticket.go · Status、Redeem、status · ipc.go",
@@ -122,6 +125,7 @@
     {
       id: "e-sw-ipc", from: "ipc", to: "sw", route: "switch", both: true, illustration: true, proto: "lan", tag: "Ethernet", partId: 88, relatedParts: [76, 77, 161],
       dir: "交换机在局域网内转发以太网帧。",
+      method: "网络通信 · 以太网 IEEE 802.3（RJ45 双绞线 · 二层数据帧转发）",
       params: "图中以 IPC 接入交换机为例。交换机端口、速率和 VLAN 以现场为准。",
       format: "以太网帧封装网络层数据。",
       source: "部件台账 #076、#077、#088、#161",
@@ -131,6 +135,7 @@
     {
       id: "e-web-linux", from: "web", to: "linux", port: -23, both: true, proto: "http", tag: "HTTP 8080", partId: 1,
       dir: "浏览器请求板载 manage_service，服务返回管理页面。",
+      method: "网络通信 · HTTP/1.1（TCP/IP · 板载 manage_service Web 管理服务）",
       params: "CH-1 管理服务使用 HTTP 8080。MY_IPC 的本地网页默认使用 18081。",
       format: "HTTP 页面请求与响应",
       source: "RK3566 设备摸底笔记 · manage_service",
@@ -140,6 +145,7 @@
     {
       id: "e-panel-linux", from: "panel", to: "linux", port: 0, both: true, proto: "tcp", tag: "TCP 18002", partId: 1,
       dir: "现场 ControlPanel 作为客户端连接 CH-1，周期发送心跳。",
+      method: "网络通信 · TCP/IP 长连接（局域网 · eGate v1.2 JSON 协议）",
       params: "控制台 192.168.1.250 → CH-1 192.168.1.170 的 TCP 18002。控制台自己的管理页面另用 HTTP 8080。",
       format: "eGate JSON 心跳",
       source: "设备台账 · ControlPanel、CH-1 · eGate 第 15 页",
@@ -149,6 +155,7 @@
     {
       id: "e-lidar2d-linux", from: "lidar2d", to: "linux", port: 23, proto: "tcp", tag: "TCP 16002", partId: 42,
       dir: "GateAgent 提供二维雷达接入口。",
+      method: "网络通信 · TCP/IP（RJ45 以太网 · 雷达原始应用层协议待核实）",
       params: "CH-1 记录了 TCP 16002 监听端口，雷达厂商的原始帧结构待核实。",
       format: "雷达输入与区域事件分属不同接口。",
       source: "RK3566 设备摸底笔记 · eGate 第 12–13 页",
@@ -158,6 +165,7 @@
     {
       id: "e-2rd-linux", from: "m2rd", to: "linux", port: 46, proto: "uart", tag: "2RD 串口", partId: 41,
       dir: "2RD 模块向主控提供区域检测信息。",
+      method: "异步串口通信 · UART（/dev/ttyS3、ttyS4；RS-232 / RS-485 / TTL 物理电平待核实）",
       params: "CH-1 门 1 使用 ttyS3，19200 波特。门 2 使用 ttyS4，38400 波特。",
       format: "串口配置可查，底层帧格式待核实。",
       source: "RK3566 设备摸底笔记 · config.json · eGate 第 12–13 页",
@@ -168,6 +176,7 @@
     {
       id: "e-lidar3d-radar", from: "lidar3d", to: "radar", route: "vertical", proto: "tcp", tag: "TCP 17001", partId: 43, relatedParts: [44, 45],
       dir: "三维雷达向独立的 3DGateDoor 处理板提供数据。",
+      method: "网络通信 · TCP/IP（RJ45 以太网 · 雷达原始应用层协议待核实）",
       params: "设备台账记录雷达 192.168.10.221 与处理板 192.168.10.94 的 TCP 17001 连接。",
       format: "雷达原始帧待核实。人数事件使用数组。",
       source: "设备台账 · 3DGateDoor · eGate 第 24 页",
@@ -178,6 +187,7 @@
     {
       id: "e-qr-linux", from: "qr", to: "linux", port: -50, illustration: true, proto: "bus", tag: "扫码输入", partId: 47,
       dir: "扫码器读取二维码。GateAgent 向 IPC 上报 EVENT_QR_CODE。",
+      method: "USB（HID / 虚拟串口）或异步串口（RS-232 / TTL），实际接入方式待核实",
       params: "扫码器的 USB 或串口接入方式待核实。上报事件走 TCP 18002。",
       format: "data.qr_code_content 保存二维码原文。",
       source: "eGate 第 23–24 页 · MY_IPC / ipc.go",
@@ -187,6 +197,7 @@
     {
       id: "e-card-linux", from: "card", to: "linux", port: -30, illustration: true, proto: "bus", tag: "证件读取", partId: 53, relatedParts: [54, 50, 51, 52],
       dir: "证件阅读器向主控提供读取结果，再由主控通知 IPC。",
+      method: "USB 或异步串口（RS-232 / RS-485），按阅读器型号确认（待核实）",
       params: "设备接口按阅读器型号确认。身份证与护照有各自的 eGate 事件。",
       format: "data 为对象，护照机读区保存在 mrz 中。",
       source: "eGate 第 16–18 页 · 部件台账 #050–054",
@@ -200,6 +211,7 @@
     {
       id: "e-fr-linux", from: "fr", to: "linux", port: -10, proto: "uart", tag: "FR 串口", partId: 55,
       dir: "人脸终端提供核验结果，主控向 IPC 上报。",
+      method: "异步串口通信 · RS-232 转韦根（Wiegand）（CH-1 记录 · /dev/ttyS5、ttyS0）",
       params: "CH-1 门 1 使用 ttyS5，门 2 使用 ttyS0，均为 9600 波特。",
       format: "EVENT_FACE_VERIFY 的 data 为对象。",
       source: "RK3566 设备摸底笔记 · eGate 第 21 页",
@@ -210,6 +222,7 @@
     {
       id: "e-wg-linux", from: "wg", to: "linux", port: 10, illustration: true, proto: "bus", tag: "韦根转换", partId: 60,
       dir: "韦根与串口之间的转换关系示意，具体方向取决于设备。",
+      method: "脉冲电平总线（Wiegand D0/D1）↔ 异步串口（RS-232）协议转换",
       params: "CH-1 的 FR 配置涉及 232 转韦根，位宽与卡号编码待确认。",
       format: "Wiegand-26 教学示例",
       source: "RK3566 设备摸底笔记 · 部件台账 #060",
@@ -219,6 +232,7 @@
     {
       id: "e-bio-linux", from: "bio", to: "linux", port: 30, illustration: true, proto: "bus", tag: "生物采集", partId: 58, relatedParts: [59],
       dir: "指纹或虹膜采集器提供结果，主控上报对应事件。",
+      method: "USB 或异步串口（RS-232 / RS-485），按采集器型号确认（待核实）",
       params: "具体采集器的传输协议待核实。两个事件的 data 均为数组。",
       format: "EVENT_FINGERPRINT 或 EVENT_IRIS",
       source: "eGate 第 19–20 页",
@@ -233,6 +247,7 @@
     {
       id: "e-linux-led", from: "linux", to: "led", port: 50, illustration: true, proto: "io", tag: "声光控制", partId: 61, relatedParts: [62, 67, 69],
       dir: "IPC 分别发送灯光命令和蜂鸣命令，由闸机执行。",
+      method: "板级 IO / PWM / 继电器或经串口下发至驱动板控制（物理驱动方式待核实）",
       params: "灯组 1、2 支持 0 灭、1 绿、2 红、3 红绿同亮。组 4、8 另支持 4 黄和 8 蓝。实际驱动路径待核实。",
       format: "SET_LED_STATUS 用数组，PLAY_BUZZER 用对象。",
       source: "eGate 第 6–7、13–14 页 · MY_IPC / ipc.go",
@@ -244,6 +259,7 @@
     {
       id: "e-linux-td", from: "linux", to: "td", route: "vertical", both: true, proto: "uart", tag: "ttyS2 · 9600", partId: 5, relatedParts: [1, 80],
       dir: "Linux 主控板向 TD 发指令，TD 回传门控状态。",
+      method: "异步串口通信 · UART（/dev/ttyS2 · 摆闸协议 v1.2）；协议可选 RS-232 / RS-485 / CAN / TCP（CH-1 物理电平待实机核实）",
       params: "CH-1 使用 /dev/ttyS2，9600 波特，8N1。下方采用摆闸协议的示例模块地址。",
       format: "十六进制串口帧 · 帧头、长度、数据、BCC、帧尾",
       source: "摆闸通讯协议第 5–6、21 页 · RK3566 设备摸底笔记",
@@ -253,6 +269,7 @@
     {
       id: "e-ir-td", from: "ir", to: "td", route: "vertical", illustration: true, proto: "io", tag: "遮挡检测", partId: 33, relatedParts: [34, 38],
       dir: "红外传感器提供遮挡信息，图中按门控侧采集示意。",
+      method: "开关量电平信号 / GPIO（高低电平遮挡检测，具体直连或经采集板总线待核实）",
       params: "红外传感条、光幕和区域检测可能共用器件，具体接入与编号待核实。",
       format: "安全区事件 data 包含 door、zone。",
       source: "部件台账 #031–038 · eGate 第 11–12 页",
@@ -265,6 +282,7 @@
     {
       id: "e-td-motor", from: "td", to: "motor", port: -31, illustration: true, proto: "io", tag: "驱动控制", partId: 17, relatedParts: [18],
       dir: "TD 通过驱动器控制门翼运动。",
+      method: "功率与控制电信号 · PWM 调速 / 方向使能（驱动 24 V 直流电机，具体波形待核实）",
       params: "模型采用 PG500-128 的 24 V 直流电机参考。驱动器接口和控制波形待核实。",
       format: "执行关系示意",
       source: "部件台账 #005、#017–018",
@@ -274,6 +292,7 @@
     {
       id: "e-enc-td", from: "enc", to: "td", port: 0, illustration: true, proto: "io", tag: "位置反馈", partId: 19, relatedParts: [40],
       dir: "编码器向控制侧提供门翼位置反馈。",
+      method: "反馈脉冲信号（AB 相正交脉冲或霍尔/磁编码，具体接口待核实）",
       params: "编码器接口、每转脉冲数和角度换算关系待核实。",
       format: "位置与负载是不同的反馈量。",
       source: "部件台账 #019、#040",
@@ -283,6 +302,7 @@
     {
       id: "e-emerg-td", from: "emerg", to: "td", port: 31, illustration: true, proto: "io", tag: "应急信号", partId: 113, relatedParts: [114],
       dir: "应急输入与门控系统的功能关系示意。",
+      method: "干接点开关量（Dry Contact）/ 继电器触点信号（常开/常闭接线待图纸确认）",
       params: "台账列出紧急放行按钮和消防输入接口。实际接收端、接线与电气参数待现场图纸确认。",
       format: "独立输入来源",
       source: "部件台账 #113–114",

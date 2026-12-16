@@ -202,6 +202,7 @@
       return `<tr data-edge="${edge.id}">
         <td><button type="button" class="cm-link">${escapeHtml(linkTitle(edge))}</button></td>
         <td style="color:${protocols[edge.proto].color}">${escapeHtml(edge.tag)}${hint}</td>
+        <td>${escapeHtml(edge.method)}</td>
         <td>${escapeHtml(edge.format)}</td><td>${escapeHtml(edge.params)}</td><td>${locate}</td>
       </tr>`;
     }).join("");
@@ -280,7 +281,7 @@
     detail.innerHTML = `<section class="card">
       <h3><span>${escapeHtml(title)}</span><span class="cm-badge">${badge}</span></h3>
       <table class="kv-table"><tbody>
-        ${row("通信方向", item.dir)}${row("接口参数", item.params)}
+        ${row("通信方向", item.dir)}${row("通信方式", item.method)}${row("接口参数", item.params)}
         ${row("数据形态", item.format)}${row("依据", item.source)}
       </tbody></table>
       <div class="cm-code-head">

@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>单门闸机 192 项 3D 拆解 · 通信思维导图 · 232/485 3D 实验室</title>
+  <title>单门闸机 192 项 3D 拆解 · 通信思维导图 · 232/485 3D 实验室 · 实拍精模</title>
   <link rel="stylesheet" href="./css/turnstile_192_3d.css" />
   <link rel="stylesheet" href="./css/rs232_rs485_3d.css" />
+  <link rel="stylesheet" href="./css/turnstile_photos.css" />
 </head>
 <body>
   <header class="topbar">
@@ -17,6 +18,7 @@
         <button type="button" class="page-tab active" data-page="3d">01 3D 拆解</button>
         <button type="button" class="page-tab" data-page="comm">02 通信思维导图</button>
         <button type="button" class="page-tab" data-page="rs3d">03 232/485 实验室</button>
+        <button type="button" class="page-tab" data-page="photos">04 实拍精模</button>
       </nav>
     </div>
     <div class="topbar-actions">
@@ -88,6 +90,7 @@
             <div class="seg-group" role="tablist" aria-label="部件视图切换">
               <button type="button" class="seg-btn active" data-pmode="tree">文件树</button>
               <button type="button" class="seg-btn" data-pmode="list">列表</button>
+              <button type="button" class="seg-btn" data-pmode="photo">实拍替换 6</button>
             </div>
             <div style="display:flex;gap:4px;" id="treeToolBtns">
               <button type="button" class="pill-btn" id="btnTreeExpand">展开</button>
@@ -143,8 +146,9 @@
           <thead>
             <tr>
               <th>通信双方与方向</th>
-              <th style="width:140px">接口或信号</th>
-              <th style="width:220px">数据结构 / 形态</th>
+              <th style="width:125px">接口或信号</th>
+              <th style="width:230px">通信方式</th>
+              <th style="width:200px">数据结构 / 形态</th>
               <th>关键参数</th>
               <th style="width:76px">3D 定位</th>
             </tr>
@@ -461,6 +465,43 @@
   </main>
   </section>
 
+  <section id="page-photos" hidden aria-label="实拍照片与精细模型对照">
+    <nav id="photoStrip" aria-label="按上传顺序选择照片"></nav>
+    <div class="photo-layout">
+      <section class="photo-stage">
+        <div class="photo-toolbar">
+          <span id="photoNumber"></span>
+          <select id="photoPart" aria-label="单独查看部件"></select>
+          <button type="button" class="btn" id="photoFront">正视</button>
+          <button type="button" class="btn" id="photoFit">复位</button>
+        </div>
+        <div id="photoScene">
+          <canvas id="photoCanvas" aria-label="实拍部件三维模型" tabindex="0"></canvas>
+          <div id="photoLoading" role="status">载入本地模型…</div>
+        </div>
+        <div class="photo-controls">
+          <label><input type="checkbox" id="photoLeads" checked /> 局部线束</label>
+          <label for="photoSpread">分层拆解</label>
+          <input type="range" id="photoSpread" min="0" max="100" value="0" />
+          <output id="photoValue" for="photoSpread">0%</output>
+          <span>双击单看 · 拖动旋转 · 滚轮缩放 · 右键平移</span>
+        </div>
+      </section>
+      <aside class="photo-inspector">
+        <h2 id="photoTitle"></h2>
+        <button type="button" id="photoEnlarge" aria-label="放大查看原图">
+          <img id="photoOriginal" alt="" /><span>查看原图 ↗</span>
+        </button>
+        <div id="photoNotes"></div>
+        <p class="photo-caveat">照片可能来自不同闸机。各图独立识别，共用外形只表示结构相似。尺寸、内部元件及线束为目视估算，不作为接线或加工依据。</p>
+      </aside>
+    </div>
+    <dialog id="photoDialog">
+      <button type="button" class="btn" id="photoClose">关闭 ×</button>
+      <img id="photoFull" alt="放大查看原图" />
+    </dialog>
+  </section>
+
   <div class="hover-tag" id="hoverTag"></div>
 
   <!-- 全部使用本地传统 script，零 ES Module、零 fetch、零外部 CDN -->
@@ -469,6 +510,7 @@
   <script src="./js/turnstile_192_data.js"></script>
   <script src="./js/turnstile_192_glb.js"></script>
   <script src="./js/turnstile_192_studio.js"></script>
+  <script src="./js/turnstile_photos.js"></script>
   <script src="./js/turnstile_192_app.js"></script>
   <script src="./js/turnstile_comm_data.js"></script>
   <script src="./js/turnstile_comm_map.js"></script>

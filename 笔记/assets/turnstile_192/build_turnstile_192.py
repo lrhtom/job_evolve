@@ -11,7 +11,8 @@ PG500-128 单门摆闸 192 项高精度 3D 装配建模脚本 v3（Blender 5.2 L
   2. 其余核心视觉件做高精度程序化精雕：
        - #5 TD 门控板：照用户实拍 JX100_MB V3.25DX 门控驱动一体板精雕细节（多子网格合并进单对象/多材质）
        - #1 Linux 主控板：RK3566 风格 SoC / 散热鳍片 / RJ45 / 双 USB-A / 镀金排针
-       - #95 AC/DC 开关电源：明纬 LRS-150 风格散热格栅 + 7 位螺丝压线端子排
+       - 实拍外形替换仅限 #060、#093、#095、#109、#168、#170。
+       - #95 AC/DC 开关电源：按照片 LRS-150-24 外形建模的蜂窝格栅 + 7 位螺丝压线端子排
        - #178 散热风扇：真实 7 片倾斜扇叶 + 圆形风道框架
        - #113 急停按钮：黄色底座 + 红色蘑菇头
        - #47 二维扫码器：内凹光学窗口 + 补光圈
@@ -21,12 +22,17 @@ PG500-128 单门摆闸 192 项高精度 3D 装配建模脚本 v3（Blender 5.2 L
 import base64
 import math
 import os
+import sys
 import xml.etree.ElementTree as ET
 import bpy
 import bmesh
 from mathutils import Vector, Euler, Matrix
 
 MODEL_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, MODEL_DIR)
+import photo_boards
+import photo_panels
+
 OUT_DIR = os.environ.get("TURNSTILE_OUTPUT", MODEL_DIR)
 OSS_DIR = os.path.join(MODEL_DIR, "oss_models")
 # 指定暂存目录时，GLB、离线脚本和预览一起输出，便于核验后发布。
@@ -305,6 +311,20 @@ def finalize_part(pid, slug, parts_fn, mat_key, parent=None, origin=(0, 0, 0), e
     if parent is not None:
         obj.parent = parent
     return obj
+
+def photo_part(pid, slug, module, x, y, z, side=1):
+    """将照片提供的同类外形装入单门示意。排布沿用原清单，线束由整机统一生成。"""
+    if pid in CREATED_IDS:
+        raise ValueError(f"零件编号重复 {pid}")
+    CREATED_IDS.add(pid)
+    for layer, geom in [("base", module.base), ("parts", module.parts), ("cover", module.cover)]:
+        if not geom.faces:
+            continue
+        name = f"P{pid:03d}_{slug}__{layer}"
+        mesh = geom.mesh(name)
+        mesh.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(side*math.pi/2, 4, "Z"))
+        scene.collection.objects.link(bpy.data.objects.new(name, mesh))
+
 
 def box_part(pid, slug, cx, cy, cz, sx, sy, sz, mat_key, rot=(0, 0, 0), bevel=0.0, parent=None):
     return finalize_part(pid, slug, lambda bm: _add_box(bm, cx, cy, cz, sx, sy, sz, rot, bevel=bevel), mat_key, parent=parent)
@@ -852,7 +872,7 @@ def build_iris(bm):
     _add_cyl(bm, XR, 0.376, 1.164, 0.002, 0.003, 12, "Y", mat_idx=3)
 
 finalize_part(59, "Iris_Scanner", build_iris, "obsidian", extra_mats=["steel", "pcb_td", "status"])
-box_part(60, "Wiegand_Module",     XL, 0.42, 0.64, 0.016, 0.062, 0.044, "pcb_sub", bevel=0.001)
+photo_part(60, "Wiegand_Module", photo_boards.converter(), XL, 0.42, 0.64)
 
 # ==================================================================
 # 五、灯光、声音与显示系统（61 - 75）
@@ -968,29 +988,11 @@ finalize_part(90, "Cross_LinkPort", lambda bm: (
 # ==================================================================
 box_part(91,  "AC_Inlet",          XR, 0.785, 0.16, 0.044, 0.026, 0.036, "ic", bevel=0.002)
 box_part(92,  "Main_Switch",       XR, 0.72, 0.22, 0.030, 0.038, 0.046, "led_red", bevel=0.002)
-box_part(93,  "Breaker",           XR, 0.60, 0.24, 0.042, 0.056, 0.088, "plastic_w", bevel=0.002)
+photo_part(93, "Breaker", photo_panels.breaker(), XR+0.027, 0.60, 0.24, -1)
 box_part(94,  "Fuse_Holder",       XR, 0.52, 0.20, 0.022, 0.036, 0.022, "brass", bevel=0.001)
 
-# ★ #95 AC/DC 开关电源 —— 明纬 LRS-150 风格金属散热开槽壳 + 7 位螺丝端子排
-def _build_psu(bm):
-    cx, cy, cz = XR, 0.30, 0.19
-    _add_box(bm, cx, cy, cz, 0.050, 0.195, 0.106, bevel=0.002, mat_idx=0)
-    # 交错排列的六角通风孔与端盖压条。
-    for row in range(7):
-        for col in range(17):
-            y = cy - 0.075 + col*0.009 + (row%2)*0.0045
-            _add_cyl(bm, cx-0.0251, y, cz-0.013 + row*0.008, 0.0039, 0.0005, 6, "X", mat_idx=1)
-    for x in (-0.017, 0.017):
-        for y in (-0.081, 0.081):
-            _add_cyl(bm, cx+x, cy+y, cz+0.053, 0.0032, 0.002, 16, mat_idx=2)
-    for i in range(12):
-        _add_box(bm, cx, cy-0.062+i*0.011, cz+0.053, 0.035, 0.004, 0.001, mat_idx=1)
-    # 前侧 7 位螺丝压线端子排
-    _add_box(bm, cx, cy - 0.102, cz - 0.006, 0.044, 0.018, 0.086, mat_idx=1)
-    for k in range(7):
-        _add_cyl(bm, cx - 0.023, cy - 0.104, cz - 0.038 + k * 0.012, 0.0038, 0.004, seg=18, axis="X", mat_idx=2)
-
-finalize_part(95, "ACDC_PSU", _build_psu, "alu", extra_mats=["ic", "chrome"])
+# 仅借用图 5 外观，不能据此确认单门实物的额定配置。
+photo_part(95, "ACDC_PSU", photo_panels.supply(), XR+0.016, 0.30, 0.211, -1)
 
 finalize_part(96, "PSU_24V", lambda bm: (
     _add_box(bm, XR, 0.08, 0.19, 0.048, 0.142, 0.096, bevel=0.002, mat_idx=0),
@@ -1014,7 +1016,7 @@ box_part(108, "Charger_Module",    XL, -0.54, 0.22, 0.016, 0.072, 0.046, "pcb_pw
 # ==================================================================
 # 八、本地操作与应急控制系统（109 - 121）
 # ==================================================================
-box_part(109, "Local_Panel",       XL, 0.20, 0.72, 0.016, 0.155, 0.105, "steel_dark", bevel=0.003)
+photo_part(109, "Local_Panel", photo_panels.panel(), XL+0.004, 0.20, 0.72)
 cyl_part(110, "Btn_Open",          XL - 0.012, 0.16, 0.74, 0.012, 0.016, "led_green", seg=16, axis="X")
 cyl_part(111, "Btn_Close",         XL - 0.012, 0.20, 0.74, 0.012, 0.016, "led_blue", seg=16, axis="X")
 cyl_part(112, "Btn_Reset",         XL - 0.012, 0.24, 0.74, 0.012, 0.016, "led_amber", seg=16, axis="X")
@@ -1204,12 +1206,21 @@ finalize_part(167, "Connectors", lambda bm: (
     _add_box(bm, XL + 0.016, -0.26, 0.44, 0.018, 0.024, 0.016),
     _add_box(bm, XR - 0.016, -0.20, 0.44, 0.018, 0.024, 0.016),
 ), "plastic_w")
-box_part(168, "Terminal_Block",    XL, -0.10, 0.14, 0.030, 0.11, 0.032, "term_green")
+photo_part(168, "Terminal_Block", photo_panels.rail(standalone=True), XL-0.012, -0.10, 0.157)
 finalize_part(169, "Shield_Cable", lambda bm: _add_wire_path(bm, [(XL, -0.34, 0.48), (XL, -0.34, 0.30), (XL, -0.34, 0.16)], r=0.0040), "alu")
-finalize_part(170, "Wire_Duct", lambda bm: (
-    _add_box(bm, XL, 0.0, 0.11, 0.030, 1.32, 0.024),
-    _add_box(bm, XR, 0.0, 0.11, 0.030, 1.32, 0.024),
-), "plastic")
+def build_slotted_duct(bm):
+    # 图 1、2 中可见梳齿状线槽。长度按原机箱底部空间设置。
+    for x in (XL, XR):
+        _add_box(bm, x, 0, .098, .030, 1.32, .002)
+        for s in (-1, 1):
+            _add_box(bm, x+s*.014, 0, .102, .002, 1.32, .006)
+            for i in range(88):
+                y = -.6525 + i*.015
+                _add_box(bm, x+s*.014, y, .111, .002, .0085, .014)
+                _add_box(bm, x+s*.013, y, .120, .004, .0122, .004)
+
+M["duct_grey"] = make_mat("Slotted_Duct", (0.32, 0.39, 0.48), roughness=0.52)
+finalize_part(170, "Wire_Duct", build_slotted_duct, "duct_grey")
 finalize_part(171, "Conduit", lambda bm: (
     _add_box(bm, 0, 0, 0.009, 0.694, 0.064, 0.018, bevel=0.007),
     *[_add_box(bm, 0, y, 0.018, 0.682, 0.002, 0.001, mat_idx=1) for y in (-0.017, -0.009, 0, 0.009, 0.017)]
@@ -1328,7 +1339,7 @@ def split_pair(part_id, axis, labels):
         bm.free()
         obj.name = source.name.split("__")[0] + "__" + label
 
-for part_id in (17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 132, 133, 134):
+for part_id in (17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 132, 133, 134, 170):
     split_pair(part_id, 0, ("Left", "Right"))
 for part_id in (63, 141):
     split_pair(part_id, 1, ("Entrance", "Exit"))

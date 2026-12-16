@@ -354,8 +354,8 @@ details[open] > .ft-summary > .ft-left > .ft-arrow { transform: rotate(90deg); }
 }
 .cm-back, .comm-jump { display: none; }
 .comm-table-wrap { max-width: 1520px; margin: 0 auto; }
-.comm-table-wrap table { min-width: 830px; }
-.comm-table-wrap td:first-child { width: 24%; }
+.comm-table-wrap table { min-width: 1020px; }
+.comm-table-wrap td:first-child { width: 20%; }
 #commTableBody tr { cursor: pointer; }
 #commTableBody tr:hover { background: var(--sidebar); }
 .cm-link { font: inherit; font-weight: 600; color: var(--ink); border: none; background: none; text-align: left; padding: 0; cursor: pointer; }
