@@ -8,13 +8,19 @@
   const detail = document.getElementById("commDetail");
   const table = document.getElementById("commTableBody");
   const jump = document.getElementById("commJump");
+  const layout = document.querySelector("#page-comm .comm-layout");
+  const flow = document.getElementById("commFlow");
+  const expandButton = document.getElementById("btnCommExpand");
+  const detailButton = document.getElementById("btnCommDetails");
   const partsById = new Map(window.TURNSTILE_192_DATA.parts.map(part => [part.id, part]));
   const nodeById = new Map(nodes.map(node => [node.id, { w: 240, h: 56, ...node }]));
   const edgeById = new Map(edges.map(edge => [edge.id, edge]));
   const view = { x: 0, y: 0, w: width, h: height };
-  const state = { initialized: false, filter: "all", edge: "e-ipc-linux", node: null };
-  // 新布局有独立雷达板和控制台，沿用旧版绝对位置会把扫码标签压在韦根卡片下。
-  const layoutKey = "turnstile_comm_node_pos_v2";
+  const state = { initialized: false, filter: "all", edge: "e-ipc-linux", node: null, selectedPart: null, reading: false, sampleIndex: 0 };
+  // 新增驱动板与采集板后，旧版绝对坐标不再适合当前拓扑。
+  const layoutKey = "turnstile_comm_node_pos_v3";
+  // 坐标原点只标记初始取景位置，四周各预留两个画布供拖动排版。
+  const bounds = { left: -2 * width, right: 3 * width, top: -2 * height, bottom: 3 * height };
 
   function escapeHtml(value) {
     return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -26,7 +32,9 @@
   }
 
   function linkTitle(edge) {
-    const arrow = edge.undirected ? " — " : edge.both ? " ↔ " : " → ";
+    let arrow = " → ";
+    if (edge.undirected) arrow = " — ";
+    else if (edge.both) arrow = " ↔ ";
     return nodeById.get(edge.from).title + arrow + nodeById.get(edge.to).title;
   }
 
@@ -44,7 +52,8 @@
       for (const node of nodeById.values()) {
         const pos = saved?.[node.id];
         if (Number.isFinite(pos?.x) && Number.isFinite(pos?.y) &&
-            pos.x >= 0 && pos.x <= width && pos.y >= 0 && pos.y <= height) {
+            pos.x >= bounds.left && pos.x <= bounds.right &&
+            pos.y >= bounds.top && pos.y <= bounds.bottom) {
           node.x = pos.x;
           node.y = pos.y;
         }
@@ -105,30 +114,38 @@
     const start = device.x + sign * device.w / 2;
     const end = hub.x - sign * hub.w / 2;
     const hubY = hub.y + edge.port;
-    const offset = Math.min(84, Math.abs(end - start) * 0.45);
+    const offset = Math.min(84, Math.abs(end - start) * 0.5);
     const x = start + sign * offset;
     const y = device.y;
-    const inner = end - sign * 36;
-    const outer = x + sign * 84;
+    // 标签之后先留出水平线，再弯向主控端口，避免长曲线压到下一行的标签。
+    const gap = Math.abs(end - x);
+    const bend = x + sign * Math.min(50, gap * 0.42);
+    const inner = end - sign * Math.min(36, gap * 0.3);
+    const outer = x + sign * Math.min(80, gap * 0.66);
     const d = from.hub
-      ? `M${end} ${hubY} C${inner} ${hubY} ${outer} ${y} ${x} ${y} H${start}`
-      : `M${start} ${y} H${x} C${outer} ${y} ${inner} ${hubY} ${end} ${hubY}`;
+      ? `M${end} ${hubY} C${inner} ${hubY} ${outer} ${y} ${bend} ${y} H${start}`
+      : `M${start} ${y} H${bend} C${outer} ${y} ${inner} ${hubY} ${end} ${hubY}`;
     return { d, x, y };
   }
 
   function drawEdge(edge) {
     const { d, x, y } = edgePath(edge);
+    // 短标签收窄，给移动卡片和垂直箭头留出空间。
+    const halfWidth = edge.tag.length <= 4 ? 45 : 62;
+    const halfHeight = edge.route === "vertical" ? 12 : 15;
     const { color, bg } = protocols[edge.proto];
     const start = edge.both ? `marker-start="url(#cm-${edge.proto})"` : "";
     const end = edge.undirected ? "" : `marker-end="url(#cm-${edge.proto})"`;
     const dash = edge.illustration ? 'stroke-dasharray="7 5"' : "";
-    const title = escapeHtml(linkTitle(edge) + " · " + edge.tag);
+    const { type, candidates } = edge.receive;
+    const title = escapeHtml([linkTitle(edge), edge.tag, scopeLabel(edge), type,
+      candidates && "候选范围 · " + candidates].filter(Boolean).join(" · "));
     return `<g class="cm-edge" data-edge="${edge.id}" role="button" tabindex="0" aria-label="${title}">
       <title>${title}</title>
       <path d="${d}" stroke="transparent" stroke-width="16" fill="none"/>
       <path class="cm-line" d="${d}" stroke="${color}" fill="none" ${start} ${end} ${dash}/>
       <g transform="translate(${x} ${y})">
-        <rect x="-65" y="-15" width="130" height="30" rx="15" fill="${bg}" stroke="${color}"/>
+        <rect x="${-halfWidth}" y="${-halfHeight}" width="${halfWidth * 2}" height="${halfHeight * 2}" rx="${halfHeight}" fill="${bg}" stroke="${color}"/>
         <text y="5" text-anchor="middle" fill="${color}">${escapeHtml(edge.tag)}</text>
       </g>
     </g>`;
@@ -193,16 +210,27 @@
     }).join("");
   }
 
+  function scopeLabel(item) {
+    if (item.scope) return item.scope;
+    return item.illustration ? "路径示意" : "协议与程序";
+  }
+
+  function candidateHint(item) {
+    const text = item.receive.candidates;
+    if (!text) return "";
+    return '<span class="cm-candidates"><b>候选</b> ' + escapeHtml(text) + '</span>';
+  }
+
   function renderTable() {
     table.innerHTML = edges.filter(visible).map(edge => {
       const locate = edge.partId
         ? `<button type="button" class="pill-btn" data-go-3d="${edge.partId}">${partNumber(edge.partId)}</button>`
-        : "外部服务";
-      const hint = edge.illustration ? " · 示意" : "";
+        : escapeHtml(edge.external || "外部服务");
       return `<tr data-edge="${edge.id}">
         <td><button type="button" class="cm-link">${escapeHtml(linkTitle(edge))}</button></td>
-        <td style="color:${protocols[edge.proto].color}">${escapeHtml(edge.tag)}${hint}</td>
-        <td>${escapeHtml(edge.method)}</td>
+        <td style="color:${protocols[edge.proto].color}">${escapeHtml(edge.tag)}<small class="cm-scope">${escapeHtml(scopeLabel(edge))}</small></td>
+        <td><b>${escapeHtml(protocols[edge.proto].label)}</b><br>${escapeHtml(edge.method)}${candidateHint(edge)}</td>
+        <td><span class="cm-read-type">${escapeHtml(edge.receive.type)}</span></td>
         <td>${escapeHtml(edge.format)}</td><td>${escapeHtml(edge.params)}</td><td>${locate}</td>
       </tr>`;
     }).join("");
@@ -226,8 +254,7 @@
 
   // 优先定位当前示例涉及的器件，其次保留节点与链路的关联零件。
   function renderPartButtons(item, sample) {
-    const node = nodeById.get(state.node);
-    const ids = new Set([sample.partId, node?.partId, item.partId, ...(item.relatedParts || [])]);
+    const ids = new Set([sample.partId, state.selectedPart, item.partId, ...(item.relatedParts || [])]);
     const container = document.getElementById("commParts");
     container.querySelectorAll("[data-go-3d]").forEach(button => button.remove());
     let primary = true;
@@ -247,15 +274,40 @@
     }
   }
 
+  // 原文与读取示例共用切换、复制和滚动逻辑。切换链路时保留用户选择的视图。
   function renderSample(item, index) {
+    state.sampleIndex = index;
     const sample = item.samples[index];
     renderPartButtons(item, sample);
-    const isText = typeof sample.value === "string";
     const pre = document.getElementById("commSamplePre");
-    pre.textContent = isText ? sample.value : JSON.stringify(sample.value, null, 2);
+    const copy = document.getElementById("btnCopyComm");
+    if (state.reading) {
+      const example = window.turnstileReadingExample(item, sample);
+      pre.textContent = example.text;
+      copy.textContent = "复制" + (example.kind === "Python" ? " Python" : "说明");
+    } else {
+      const isText = typeof sample.value === "string";
+      pre.textContent = isText ? sample.value : JSON.stringify(sample.value, null, 2);
+      copy.textContent = isText ? "复制文本" : "复制 JSON";
+    }
+    for (const button of detail.querySelectorAll("[data-comm-view]")) {
+      const active = button.dataset.commView === (state.reading ? "reading" : "original");
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
     pre.scrollTop = 0;
     document.getElementById("commSampleNote").textContent = sample.note || item.note;
-    document.getElementById("btnCopyComm").textContent = isText ? "复制文本" : "复制 JSON";
+    const layer = document.getElementById("commSampleLayer");
+    layer.hidden = !sample.value.cmd || item.proto === "tcp";
+    if (!layer.hidden) {
+      const direction = sample.value.source === 1 ? "IPC → 主控" : "主控 → IPC";
+      layer.textContent = "上层报文示例 · TCP 18002 · " + direction;
+    }
+    for (const button of flow.querySelectorAll("button")) {
+      const active = button.dataset.flow === item.id && (!button.dataset.key || button.dataset.key === sample.key);
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
     for (const button of detail.querySelectorAll("[data-sample]")) {
       const active = Number(button.dataset.sample) === index;
       button.classList.toggle("active", active);
@@ -268,7 +320,8 @@
     const item = edgeById.get(state.edge) || overview;
     const node = nodeById.get(state.node);
     const title = item.title || linkTitle(item);
-    const badge = item.illustration ? "路径示意" : protocols[item.proto].label;
+    const badge = escapeHtml(scopeLabel(item));
+    const method = item === overview ? item.method : protocols[item.proto].label + " · " + item.method;
     const related = node ? connections(node.id).filter(edge => edge !== item) : [];
     const links = related.map(edge => {
       const next = edge.from === node.id ? edge.to : edge.from;
@@ -281,13 +334,22 @@
     detail.innerHTML = `<section class="card">
       <h3><span>${escapeHtml(title)}</span><span class="cm-badge">${badge}</span></h3>
       <table class="kv-table"><tbody>
-        ${row("通信方向", item.dir)}${row("通信方式", item.method)}${row("接口参数", item.params)}
+        ${row("传输方向", item.dir)}
+        <tr><th>通信方式</th><td>${escapeHtml(method)}${candidateHint(item)}</td></tr>
+        ${row("接口参数", item.params)}
+        <tr><th>程序接收</th><td><span class="cm-read-type">${escapeHtml(item.receive.type)}</span>
+          <div class="cm-read-detail">${escapeHtml(item.receive.detail)}</div></td></tr>
         ${row("数据形态", item.format)}${row("依据", item.source)}
       </tbody></table>
+      <div class="cm-buttons cm-sample-list">${samples.join("")}</div>
       <div class="cm-code-head">
-        <div class="cm-buttons">${samples.join("")}</div>
+        <div class="cm-view-toggle" role="group" aria-label="示例显示方式">
+          <button type="button" data-comm-view="original">示例原文</button>
+          <button type="button" data-comm-view="reading">程序读取</button>
+        </div>
         <button class="pill-btn" id="btnCopyComm" type="button"></button>
       </div>
+      <p id="commSampleLayer" hidden></p>
       <pre class="tree-pre" id="commSamplePre" tabindex="0"></pre>
       <div class="callout" id="commSampleNote"></div>
       <div class="cm-buttons" id="commParts">
@@ -296,6 +358,7 @@
       ${links.length ? `<p>该设备的其他连接</p><div class="cm-buttons">${links.join("")}</div>` : ""}
     </section>`;
     renderSample(item, 0);
+    detail.scrollTop = 0;
   }
 
   async function copySample(button) {
@@ -312,12 +375,13 @@
     }
   }
 
-  function selectEdge(id, nodeId = null) {
+  function selectEdge(id, nodeId = null, selectedPart = null) {
     const edge = edgeById.get(id);
     if (!edge) return;
     if (!visible(edge)) filterBy("all");
     state.edge = id;
     state.node = nodeId;
+    state.selectedPart = selectedPart;
     highlight();
     renderDetail();
   }
@@ -328,18 +392,20 @@
     if (id === "linux" && state.filter === "all") {
       state.edge = null;
       state.node = id;
+      state.selectedPart = null;
       highlight();
       renderDetail();
       return;
     }
     const preferred = nodeById.get(id).primary;
     const chosen = choices.find(edge => edge.id === preferred) || choices[0];
-    selectEdge(chosen.id, id);
+    selectEdge(chosen.id, id, nodeById.get(id).partId);
   }
 
   function locatePart(button) {
     const part = Number(button.getAttribute("data-go-3d"));
     if (!partsById.has(part)) return;
+    if (layout.classList.contains("cm-wide")) toggleWide(false);
     window.SWITCH_TURNSTILE_PAGE("3d");
     window.__TURNSTILE_DEBUG__.selectPart(part, true, true);
     if (window.matchMedia("(max-width: 960px)").matches) window.scrollTo(0, 0);
@@ -349,13 +415,31 @@
     if (!element || element.classList.contains("cm-dim")) return;
     if (element.dataset.edge) selectEdge(element.dataset.edge);
     else selectNode(element.dataset.node);
-    if (window.matchMedia("(max-width: 960px)").matches) detail.scrollIntoView({ block: "nearest" });
+    if (layout.classList.contains("cm-wide")) {
+      setDetailOpen(true);
+    } else if (window.matchMedia("(max-width: 960px)").matches) {
+      detail.scrollIntoView({ block: "start" });
+    }
   }
 
   function bindSelection() {
+    flow.addEventListener("click", event => {
+      const button = event.target.closest("[data-flow]");
+      if (!button) return;
+      const edge = edgeById.get(button.dataset.flow);
+      if (state.filter !== "all") filterBy("all");
+      selectEdge(edge.id);
+      if (button.dataset.key) {
+        const index = edge.samples.findIndex(sample => sample.key === button.dataset.key);
+        if (index >= 0) renderSample(edge, index);
+      }
+      resetView();
+      if (window.matchMedia("(max-width: 960px)").matches) detail.scrollIntoView({ block: "start" });
+    });
     jump.addEventListener("change", () => {
       selectEdge(jump.value);
-      detail.scrollIntoView({ block: "nearest" });
+      if (layout.classList.contains("cm-wide")) setDetailOpen(true);
+      else detail.scrollIntoView({ block: "start" });
     });
     legend.addEventListener("click", event => {
       const filter = event.target.closest("[data-fp]");
@@ -374,8 +458,14 @@
       if (!button) return;
       if (button.hasAttribute("data-go-3d")) return locatePart(button);
       if (button.id === "btnCopyComm") return copySample(button);
+      if (button.dataset.commView) {
+        state.reading = button.dataset.commView === "reading";
+        renderSample(edgeById.get(state.edge) || overview, state.sampleIndex);
+        return;
+      }
       if (button.classList.contains("cm-back")) {
-        document.getElementById("commSvgWrap").scrollIntoView({ block: "start" });
+        if (layout.classList.contains("cm-wide")) setDetailOpen(false);
+        else document.getElementById("commSvgWrap").scrollIntoView({ block: "start" });
       } else if (button.dataset.related) {
         selectEdge(button.dataset.related, state.node);
       } else if (button.hasAttribute("data-sample")) {
@@ -389,19 +479,56 @@
     });
   }
 
+  // 大图模式下通过独立抽屉查看详情，关闭后保留原来的视野和选中项。
+  function setDetailOpen(open) {
+    layout.classList.toggle("cm-detail-open", open);
+    detailButton.setAttribute("aria-expanded", String(open));
+    detailButton.textContent = open ? "收起详情" : "显示详情";
+  }
+
+  function toggleWide(wide) {
+    layout.classList.toggle("cm-wide", wide);
+    expandButton.setAttribute("aria-pressed", String(wide));
+    expandButton.textContent = wide ? "退出大图" : "展开大图";
+    setDetailOpen(false);
+  }
+
+  function bindWideView() {
+    expandButton.addEventListener("click", () => toggleWide(!layout.classList.contains("cm-wide")));
+    detailButton.addEventListener("click", () => setDetailOpen(!layout.classList.contains("cm-detail-open")));
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !layout.classList.contains("cm-wide")) return;
+      if (layout.classList.contains("cm-detail-open")) setDetailOpen(false);
+      else toggleWide(false);
+      expandButton.focus({ preventScroll: true });
+    });
+  }
+
   function applyView() {
     svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
     document.getElementById("commZoomVal").textContent = Math.round(100 * width / view.w) + "%";
   }
 
   function resetView() {
-    Object.assign(view, { x: 0, y: 0, w: width, h: height });
+    // 保留默认留白。卡片超出初始范围时，按所有卡片的外框重新取景。
+    let left = 0, top = 0, right = width, bottom = height;
+    for (const node of nodeById.values()) {
+      left = Math.min(left, node.x - node.w / 2 - 22);
+      top = Math.min(top, node.y - node.h / 2 - 22);
+      right = Math.max(right, node.x + node.w / 2 + 22);
+      bottom = Math.max(bottom, node.y + node.h / 2 + 22);
+    }
+    const scale = Math.max((right - left) / width, (bottom - top) / height);
+    view.w = width * scale;
+    view.h = height * scale;
+    view.x = (left + right - view.w) / 2;
+    view.y = (top + bottom - view.h) / 2;
     applyView();
   }
 
   function zoomAt(factor, rx = 0.5, ry = 0.5) {
     if (!Number.isFinite(factor) || factor <= 0) return;
-    const zoom = Math.min(5, Math.max(0.6, width / view.w * factor));
+    const zoom = Math.min(6, Math.max(0.16, width / view.w * factor));
     const w = width / zoom;
     const h = height / zoom;
     view.x += (view.w - w) * rx;
@@ -441,8 +568,8 @@
       moved = true;
       const node = drag.node;
       if (node) {
-        node.x = Math.max(node.w / 2, Math.min(width - node.w / 2, drag.x + dx / drag.scale));
-        node.y = Math.max(node.h / 2, Math.min(height - node.h / 2, drag.y + dy / drag.scale));
+        node.x = Math.max(bounds.left, Math.min(bounds.right, drag.x + dx / drag.scale));
+        node.y = Math.max(bounds.top, Math.min(bounds.bottom, drag.y + dy / drag.scale));
         draw();
         svg.querySelector(`[data-node="${node.id}"]`).classList.add("dragging");
       } else {
@@ -452,11 +579,23 @@
       }
     });
 
+    // 松手时拒绝遮住其他卡片或标签的布局，避免刷新后留下不可点击的区域。
+    function hasOverlap() {
+      const boxes = [...svg.querySelectorAll(".cm-node rect,.cm-edge rect")].map(rect => rect.getBoundingClientRect());
+      return boxes.some((a, i) => boxes.slice(i + 1).some(b =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+    }
+
     function stopDrag(event) {
       if (!drag || event.pointerId !== drag.pointer) return;
       if (drag.node && moved) {
         svg.querySelector(".dragging")?.classList.remove("dragging");
-        saveLayout();
+        if (event.type === "pointercancel" || hasOverlap()) {
+          Object.assign(drag.node, { x: drag.x, y: drag.y });
+          draw();
+        } else {
+          saveLayout();
+        }
       }
       drag = null;
     }
@@ -482,7 +621,8 @@
     filterBy("all");
     bindSelection();
     bindGestures();
-    applyView();
+    bindWideView();
+    resetView();
   }
 
   if (document.getElementById("page-comm") && document.getElementById("page-comm").classList.contains("active")) { init(); }

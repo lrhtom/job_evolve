@@ -117,38 +117,52 @@
     <div class="comm-header">
       <div>
         <h2>单门闸机 · 通信思维导图</h2>
-        <p>点击设备或连线，查看协议、报文和对应的 3D 零件。图中包含选配件，串口与现场端口参考双门 CH-1 的记录，单门 CH3 的实际配置待核实。</p>
+        <p>CH-1 为双门记录，单门 CH3 的实接设备待核实。选中链路后，点「程序读取」查看接收类型与解析示例。</p>
       </div>
-      <div class="cat-pills" id="commLegend" style="margin:0"></div>
+      <div class="cat-pills" id="commLegend" role="group" aria-label="按通信方式筛选"></div>
+      <p class="comm-legend-help">按每段已知的通信方式归类。HTTP(S) 单列，TCP 包含 eGate 和雷达端口，以太网表示交换机布线。线束仅表示模型中的电信号连接。</p>
+      <div class="comm-flow" id="commFlow" aria-label="FR 唤醒分段查看">
+        <strong>FR 唤醒</strong>
+        <button type="button" data-flow="e-ipc-linux" data-key="wake">IPC · START_FR</button>
+        <span aria-hidden="true">→</span>
+        <button type="button" data-flow="e-linux-wg">主控 · RS-232</button>
+        <span aria-hidden="true">→</span>
+        <button type="button" data-flow="e-wg-fr">转换板 · 韦根 → FR</button>
+        <small>程序、CH-1 配置与原型预期分段对照，端到端传输待验证。</small>
+      </div>
     </div>
 
     <div class="comm-layout">
       <div class="comm-svg-wrap" id="commSvgWrap">
-        <div class="comm-line-key"><span>协议或设备记录</span><span>路径示意</span></div>
+        <div class="comm-line-key"><span>协议或设备记录</span><span>模型或预期路径</span></div>
         <div class="comm-zoom-bar">
+          <button type="button" class="pill-btn" id="btnCommExpand" aria-pressed="false">展开大图</button>
+          <button type="button" class="pill-btn" id="btnCommDetails" aria-expanded="false" aria-controls="commDetail">显示详情</button>
           <button type="button" class="pill-btn" id="btnCommZoomOut" title="缩小">−</button>
           <span class="comm-zoom-val" id="commZoomVal">100%</span>
           <button type="button" class="pill-btn" id="btnCommZoomIn" title="放大">＋</button>
-          <button type="button" class="pill-btn" id="btnCommResetView" title="复位视野">↺ 视野</button>
-          <button type="button" class="pill-btn" id="btnCommResetNodes" title="还原所有卡片到默认位置">↺ 卡片</button>
+          <button type="button" class="pill-btn" id="btnCommResetView" title="将所有卡片放入视野">全图</button>
+          <button type="button" class="pill-btn" id="btnCommResetNodes" title="还原所有卡片到默认位置">复位卡片</button>
         </div>
         <label class="comm-jump">选择链路<select id="commJump"></select></label>
-        <svg id="commMapSvg" viewBox="0 0 1110 726" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="单门闸机部件通信关系思维导图"></svg>
-        <div class="comm-hint-bar">拖动卡片调整布局 · 拖动空白平移 · 滚轮缩放</div>
+        <svg id="commMapSvg" viewBox="0 0 1176 932" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="单门闸机部件通信关系思维导图"></svg>
+        <div class="comm-hint-bar">拖动卡片调整布局 · 拖动空白平移 · 滚轮缩放 · 全图找回移出的卡片</div>
       </div>
       <aside class="comm-detail" id="commDetail"></aside>
     </div>
 
     <div class="comm-table-wrap card">
       <h3>通信链路速查 · 点击行查看详情</h3>
+      <p class="comm-reference">接收类型以 Python 为主，网页用 JavaScript。标有「候选」的接口或编码仅供核对，尚未确认实装。虚线表示模型线束、功能关联或原型预期。实拍图可能来自不同设备。断路器 #093、电源 #095、端子排 #168 和线槽 #170 未单列为通信节点。</p>
       <div style="overflow-x:auto">
         <table class="kv-table">
           <thead>
             <tr>
-              <th>通信双方与方向</th>
+              <th>链路与方向</th>
               <th style="width:125px">接口或信号</th>
               <th style="width:230px">通信方式</th>
-              <th style="width:200px">数据结构 / 形态</th>
+              <th style="width:160px">程序接收类型</th>
+              <th style="width:170px">数据结构 / 形态</th>
               <th>关键参数</th>
               <th style="width:76px">3D 定位</th>
             </tr>
@@ -513,6 +527,7 @@
   <script src="./js/turnstile_photos.js"></script>
   <script src="./js/turnstile_192_app.js"></script>
   <script src="./js/turnstile_comm_data.js"></script>
+  <script src="./js/turnstile_comm_receive.js"></script>
   <script src="./js/turnstile_comm_map.js"></script>
   <script src="./js/rs232_rs485_3d.js"></script>
 </body>
