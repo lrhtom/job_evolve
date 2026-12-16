@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>单门闸机 192 项 3D 拆解 · 通信思维导图 · 232/485 3D 实验室</title>
+  <link rel="stylesheet" href="./css/turnstile_192_3d.css" />
+  <link rel="stylesheet" href="./css/rs232_rs485_3d.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span class="brand-title">单门闸机 192 项拆解</span>
+      <span class="brand-pill">PG500-128 · 结构示意</span>
+      <nav class="page-tabs" role="tablist" aria-label="主视图切换">
+        <button type="button" class="page-tab active" data-page="3d">01 3D 拆解</button>
+        <button type="button" class="page-tab" data-page="comm">02 通信思维导图</button>
+        <button type="button" class="page-tab" data-page="rs3d">03 232/485 实验室</button>
+      </nav>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn only-3d" data-view-preset="iso">等轴</button>
+      <button type="button" class="btn only-3d" data-view-preset="front">正视</button>
+      <button type="button" class="btn only-3d" data-view-preset="side">侧视</button>
+      <button type="button" class="btn only-3d" data-view-preset="top">俯视</button>
+      <button type="button" class="btn only-3d" id="btnResetAll">↺ 重置</button>
+      <select class="note-switcher" id="noteSwitcherSelect" data-nav-switcher="turnstile3d" data-nav-base="./" aria-label="切换技术笔记"></select>
+    </div>
+  </header>
+
+  <main class="workspace" id="page-3d">
+    <section class="viewport-wrap" id="viewport">
+      <canvas id="canvas3d"></canvas>
+
+      <div class="hud-top-left">
+        <div class="hud-chip">部件 <strong id="hudGlbStat">加载中...</strong></div>
+        <div class="hud-chip">当前显示 <strong id="hudVisibleCount">192 / 192</strong></div>
+        <div class="hud-chip">拖动旋转 · 右键平移 · 滚轮缩放 · 双击看特写</div>
+      </div>
+
+      <div class="part-focus" id="partFocus" hidden>
+        <button class="btn" type="button" id="backToAssembly" title="返回整机（Esc）">← 返回整机</button>
+        <strong id="focusTitle"></strong>
+      </div>
+      <div class="hud-bottom">
+        <div class="ctrl-group">
+          <label for="explodeSlider">爆炸拆解</label>
+          <input type="range" id="explodeSlider" min="0" max="100" value="0" />
+          <span class="ctrl-val" id="explodeVal">0%</span>
+        </div>
+
+        <div class="ctrl-group">
+          <label>外壳</label>
+          <button type="button" class="btn active" data-shell="solid">实心</button>
+          <button type="button" class="btn" data-shell="xray">透视</button>
+          <button type="button" class="btn" data-shell="hide">隐藏</button>
+        </div>
+
+        <div class="ctrl-group">
+          <label>配置</label>
+          <button type="button" class="btn active" data-cfg="all">全配 192</button>
+          <button type="button" class="btn" data-cfg="std">标配单门</button>
+        </div>
+
+        <div class="ctrl-group">
+          <button type="button" class="btn primary" id="btnToggleDoor">⇄ 打开门翼</button>
+        </div>
+      </div>
+
+      <div class="loading-mask" id="loadingMask">
+        <strong>正在加载单门闸机模型…</strong>
+        <span>PG500-128 参考结构 · 192 项交互拆解</span>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <nav class="panel-tabs" role="tablist">
+        <button type="button" class="ptab active" data-tab="parts">192 器件</button>
+        <button type="button" class="ptab" data-tab="detail">选中详情</button>
+        <button type="button" class="ptab" data-tab="sw">软件层</button>
+        <button type="button" class="ptab" data-tab="tree">OOP/外部</button>
+        <button type="button" class="ptab" data-tab="py">exp 对照</button>
+      </nav>
+      <div class="panel-body">
+        <div class="tab-pane active" id="pane-parts">
+          <div class="mode-bar">
+            <div class="seg-group" role="tablist" aria-label="部件视图切换">
+              <button type="button" class="seg-btn active" data-pmode="tree">文件树</button>
+              <button type="button" class="seg-btn" data-pmode="list">列表</button>
+            </div>
+            <div style="display:flex;gap:4px;" id="treeToolBtns">
+              <button type="button" class="pill-btn" id="btnTreeExpand">展开</button>
+              <button type="button" class="pill-btn" id="btnTreeCollapse">收起</button>
+            </div>
+          </div>
+          <div class="search-row">
+            <input type="text" class="search-input" id="partSearch" placeholder="搜索编号 / 器件名 / 位置（如 编码器 / LiDAR / 24V）…" />
+          </div>
+          <div class="cat-pills" id="catPills"></div>
+          <div id="partCountHint" style="font-size:11px;color:#64748b;margin-bottom:6px;"></div>
+          <div id="partTree" class="ft-root"></div>
+          <div class="part-list" id="partList" style="display:none;"></div>
+        </div>
+        <div class="tab-pane" id="pane-detail"></div>
+        <div class="tab-pane" id="pane-sw"></div>
+        <div class="tab-pane" id="pane-tree"></div>
+        <div class="tab-pane" id="pane-py"></div>
+      </div>
+    </aside>
+  </main>
+
+  <section class="comm-page" id="page-comm" aria-label="部件通信思维导图">
+    <div class="comm-header">
+      <div>
+        <h2>单门闸机 · 通信思维导图</h2>
+        <p>点击设备或连线，查看协议、报文和对应的 3D 零件。图中包含选配件，串口与现场端口参考双门 CH-1 的记录，单门 CH3 的实际配置待核实。</p>
+      </div>
+      <div class="cat-pills" id="commLegend" style="margin:0"></div>
+    </div>
+
+    <div class="comm-layout">
+      <div class="comm-svg-wrap" id="commSvgWrap">
+        <div class="comm-line-key"><span>协议或设备记录</span><span>路径示意</span></div>
+        <div class="comm-zoom-bar">
+          <button type="button" class="pill-btn" id="btnCommZoomOut" title="缩小">−</button>
+          <span class="comm-zoom-val" id="commZoomVal">100%</span>
+          <button type="button" class="pill-btn" id="btnCommZoomIn" title="放大">＋</button>
+          <button type="button" class="pill-btn" id="btnCommResetView" title="复位视野">↺ 视野</button>
+          <button type="button" class="pill-btn" id="btnCommResetNodes" title="还原所有卡片到默认位置">↺ 卡片</button>
+        </div>
+        <label class="comm-jump">选择链路<select id="commJump"></select></label>
+        <svg id="commMapSvg" viewBox="0 0 1110 726" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="单门闸机部件通信关系思维导图"></svg>
+        <div class="comm-hint-bar">拖动卡片调整布局 · 拖动空白平移 · 滚轮缩放</div>
+      </div>
+      <aside class="comm-detail" id="commDetail"></aside>
+    </div>
+
+    <div class="comm-table-wrap card">
+      <h3>通信链路速查 · 点击行查看详情</h3>
+      <div style="overflow-x:auto">
+        <table class="kv-table">
+          <thead>
+            <tr>
+              <th>通信双方与方向</th>
+              <th style="width:140px">接口或信号</th>
+              <th style="width:220px">数据结构 / 形态</th>
+              <th>关键参数</th>
+              <th style="width:76px">3D 定位</th>
+            </tr>
+          </thead>
+          <tbody id="commTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="rs3d-scope" id="page-rs3d" data-theme="light" aria-label="RS-232 与 RS-485 3D 可视化实验室">
+<header class="topbar">
+    <div class="brand">
+      <span class="brand-chip">LAB · 232/485</span>
+      <div>
+        <div class="brand-title">RS-232 与 RS-485 3D 可视化实验室</div>
+        <div class="brand-sub">Offline Three.js · Real-time Oscilloscope · 8N1 Decoder</div>
+      </div>
+    </div>
+
+    <div class="mode-tabs" role="tablist" aria-label="切换 3D 实验模式">
+      <button type="button" class="mode-tab active" data-mode="232">RS-232 点对点</button>
+      <button type="button" class="mode-tab" data-mode="485">RS-485 差分总线</button>
+      <button type="button" class="mode-tab" data-mode="compare">同屏抗干扰对比</button>
+    </div>
+
+    <div class="top-actions">
+      <a class="btn" href="#tutorial">↓ 图文教程</a>
+      <button type="button" class="btn" id="themeToggle">深色台架</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- 3D 舞台 + 实时示波器 -->
+    <section class="lab-grid" aria-label="3D 可视化实验台">
+      <div class="stage-card">
+        <div class="stage-viewport" id="stageViewport">
+          <canvas id="sceneCanvas"></canvas>
+          <div class="webgl-fallback" id="webglFallback">当前浏览器未启用 WebGL，请使用新版 Edge / Chrome 打开，右侧示波器与下方 SVG 教程仍可正常浏览。</div>
+
+          <div class="hud-top">
+            <div class="hud-pill" id="hudStatusPill">
+              <span style="color:#38bdf8;font-weight:800" id="hudModeName">RS-232 · 单端全双工</span>
+              <span id="hudHint">拖拽旋转 · 滚轮缩放</span>
+            </div>
+            <div class="hud-pill cam-btns">
+              <button type="button" class="cam-btn" data-cam="iso">立体</button>
+              <button type="button" class="cam-btn" data-cam="top">俯视</button>
+              <button type="button" class="cam-btn" data-cam="side">正视</button>
+              <button type="button" class="cam-btn" id="autoRotateBtn">暂停环绕</button>
+            </div>
+          </div>
+
+          <div class="hud-legend">
+            <div class="hud-pill" id="hudLegend"></div>
+            <div class="hud-pill" id="hudLiveResult" style="color:#34d399">信号正常 · 0 误码</div>
+          </div>
+        </div>
+
+        <div class="ctrl-bar">
+          <div class="ctrl-group">
+            <label class="ctrl-label" for="payloadInput">
+              <span>发送载荷 (ASCII/Hex)</span>
+              <span id="bytePreview">0x41</span>
+            </label>
+            <input type="text" id="payloadInput" class="ctrl-input" maxlength="8" value="A" placeholder="如 A / OK / 0x55" />
+          </div>
+
+          <div class="ctrl-group" id="targetNodeGroup">
+            <label class="ctrl-label" for="targetNodeSelect"><span>485 目标闸机地址</span><span>轮询寻址</span></label>
+            <select id="targetNodeSelect" class="ctrl-select">
+              <option value="1">#01 · FT120-N 单旋转</option>
+              <option value="2" selected>#02 · FT120-ND 双旋转</option>
+              <option value="3">#03 · PG500-128 速通</option>
+            </select>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label" for="noiseSlider">
+              <span>电机电磁噪声 (EMI)</span>
+              <span id="noiseVal">0%</span>
+            </label>
+            <div class="slider-row">
+              <input type="range" id="noiseSlider" min="0" max="100" value="0" />
+            </div>
+          </div>
+
+          <div class="ctrl-group" id="termGroup">
+            <label class="ctrl-label"><span>终端匹配电阻 (485)</span><span id="termVal">已接通</span></label>
+            <button type="button" class="toggle-pill on" id="termToggle">
+              <span>末端 120Ω 电阻</span>
+              <span id="termStateText">ON</span>
+            </button>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label"><span>帧操作</span><span id="duplexLabel">全双工双向</span></label>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-send" id="sendBtn" style="flex:1;justify-content:center">▶ 发送帧</button>
+              <button type="button" class="btn btn-amber" id="duplexBtn" title="仅 RS-232 有效：模拟 TX 与 RX 同时对发">双向</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧示波器 + 8N1 解码 + 日志 -->
+      <aside class="side-panel">
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-title">📈 实时电平示波器</span>
+            <span class="status-tag" id="scopeStatusBadge">解码稳定</span>
+          </div>
+          <div class="scope-wrap">
+            <canvas id="scopeCanvas"></canvas>
+          </div>
+          <div class="bit-strip" id="bitStrip" aria-label="8N1 串口帧位分解"></div>
+        </div>
+
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-title">⚡ 物理层实时读数</span>
+            <span class="section-tag" style="padding:1px 7px">9600 · 8N1</span>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-k" id="m1k">RS-232 判决电平</div>
+              <div class="metric-v" id="m1v" style="color:var(--accent-232)">-12.0 V (1)</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k" id="m2k">噪声容限 / 反射</div>
+              <div class="metric-v" id="m2v" style="color:var(--accent-diff)">健康</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k">累计发包 / 误码</div>
+              <div class="metric-v" id="m3v">0 / 0</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k">双工与拓扑</div>
+              <div class="metric-v" id="m4v" style="font-size:12.5px">全双工 · 1对1</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-box" style="flex:1;display:flex;flex-direction:column">
+          <div class="panel-head">
+            <span class="panel-title">🧾 帧收发日志</span>
+            <button type="button" class="btn" id="clearLogBtn" style="height:24px;padding:0 8px;font-size:11px">清空</button>
+          </div>
+          <div class="log-box" id="logBox"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 一键复现的 5 个实验 -->
+    <div class="section-head" id="experiments">
+      <h2><span>互动实验清单（一键在 3D 台架复现）</span><span class="section-tag">边玩边记</span></h2>
+    </div>
+    <section class="exp-grid">
+      <div class="exp-card">
+        <div>
+          <div class="exp-num">LAB 01 · FULL DUPLEX</div>
+          <h3>RS-232 负逻辑与全双工对发</h3>
+          <p>看懂为什么 <code>+12V</code> 反而是逻辑 <code>0</code>、<code>-12V</code> 才是逻辑 <code>1</code>；以及 <code>TX/RX</code> 分线让两端能同时说话。</p>
+        </div>
+        <button type="button" class="btn btn-send" data-exp="lab1">▶ 运行实验 1</button>
+      </div>
+      <div class="exp-card">
+        <div>
+          <div class="exp-num">LAB 02 · EMI NOISE</div>
+          <h3>电磁干扰对决：232 vs 485</h3>
+          <p>切到同屏对比并将电机噪声拉到 <code>85%</code>，亲眼看单端 232 误码爆红，而双绞线 485 的 <code>A-B</code> 差值稳如直线。</p>
+        </div>
+        <button type="button" class="btn btn-amber" data-exp="lab2">⚡ 运行实验 2</button>
+      </div>
+      <div class="exp-card">
+        <div>
+          <div class="exp-num">LAB 03 · MULTIDROP</div>
+          <h3>RS-485 半双工轮询 02 号闸机</h3>
+          <p>主站发出的差分波扫过全部节点，只有地址匹配的 <code>#02 FT120-ND</code> 亮绿灯，并等总线空闲后切换 <code>DE/RE</code> 回包。</p>
+        </div>
+        <button type="button" class="btn" data-exp="lab3">▶ 运行实验 3</button>
+      </div>
+      <div class="exp-card">
+        <div>
+          <div class="exp-num">LAB 04 · 120Ω REFLECTION</div>
+          <h3>拔掉末端 120Ω 电阻看反射振铃</h3>
+          <p>关掉 485 末端匹配电阻发一帧，观察 3D 双绞线末端弹回的<strong>红色反射波</strong>以及示波器上的振铃畸变。</p>
+        </div>
+        <button type="button" class="btn" data-exp="lab4">▶ 运行实验 4</button>
+      </div>
+    </section>
+
+    <!-- 完整图文教程 -->
+    <div class="section-head" id="tutorial">
+      <h2><span>RS-232 / RS-485 系统教程（零基础到闸机排坑）</span><span class="section-tag">原生 SVG 图解</span></h2>
+    </div>
+
+    <div class="tutorial-grid">
+      <!-- 卡片 1：DB9 引脚图 -->
+      <article class="tut-card">
+        <h3>1. RS-232 经典接线与 DB9 引脚图（PC/工控机公头）</h3>
+        <p>最简只需要 3 根线：<code>TXD</code>（发）、<code>RXD</code>（收）、<code>GND</code>（共地）。<strong>两边必须交叉对接</strong>：A 的 <code>TX</code> 接 B 的 <code>RX</code>，A 的 <code>RX</code> 接 B 的 <code>TX</code>，否则谁也听不到谁。</p>
+        <div class="svg-box">
+          <svg viewBox="0 0 540 165" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, monospace">
+            <!-- DB9 外壳 -->
+            <path d="M 30 28 L 210 28 Q 222 28 220 42 L 210 120 Q 208 134 196 134 L 44 134 Q 32 134 30 120 L 20 42 Q 18 28 30 28 Z" fill="#132036" stroke="#64748b" stroke-width="2.5"/>
+            <!-- 上排 5 针 -->
+            <circle cx="56" cy="60" r="11" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/><text x="56" y="64" text-anchor="middle" fill="#94a3b8" font-size="11">1</text>
+            <circle cx="88" cy="60" r="11" fill="#7f1d1d" stroke="#fb7185" stroke-width="2"/><text x="88" y="64" text-anchor="middle" fill="#fecdd3" font-size="11" font-weight="700">2</text>
+            <circle cx="120" cy="60" r="11" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/><text x="120" y="64" text-anchor="middle" fill="#e0f2fe" font-size="11" font-weight="700">3</text>
+            <circle cx="152" cy="60" r="11" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/><text x="152" y="64" text-anchor="middle" fill="#94a3b8" font-size="11">4</text>
+            <circle cx="184" cy="60" r="11" fill="#334155" stroke="#e2e8f0" stroke-width="2"/><text x="184" y="64" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">5</text>
+            <!-- 下排 4 针 -->
+            <circle cx="72" cy="100" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><text x="72" y="104" text-anchor="middle" fill="#64748b" font-size="11">6</text>
+            <circle cx="104" cy="100" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><text x="104" y="104" text-anchor="middle" fill="#64748b" font-size="11">7</text>
+            <circle cx="136" cy="100" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><text x="136" y="104" text-anchor="middle" fill="#64748b" font-size="11">8</text>
+            <circle cx="168" cy="100" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><text x="168" y="104" text-anchor="middle" fill="#64748b" font-size="11">9</text>
+            <!-- 右侧交叉说明 -->
+            <text x="260" y="38" fill="#94a3b8" font-size="12" font-weight="700">DTE 最简 3 线交叉对接：</text>
+            <text x="260" y="66" fill="#fb7185" font-size="12.5" font-weight="700">Pin 2 (RXD)</text>
+            <line x1="352" y1="62" x2="430" y2="92" stroke="#fb7185" stroke-width="2" stroke-dasharray="4 3"/>
+            <text x="438" y="66" fill="#38bdf8" font-size="12.5" font-weight="700">Pin 3 (TXD)</text>
+
+            <text x="260" y="96" fill="#38bdf8" font-size="12.5" font-weight="700">Pin 3 (TXD)</text>
+            <line x1="352" y1="92" x2="430" y2="62" stroke="#38bdf8" stroke-width="2"/>
+            <text x="438" y="96" fill="#fb7185" font-size="12.5" font-weight="700">Pin 2 (RXD)</text>
+
+            <text x="260" y="128" fill="#e2e8f0" font-size="12.5" font-weight="700">Pin 5 (GND)</text>
+            <line x1="352" y1="124" x2="430" y2="124" stroke="#94a3b8" stroke-width="2.5"/>
+            <text x="438" y="128" fill="#e2e8f0" font-size="12.5" font-weight="700">Pin 5 (GND)</text>
+            <text x="120" y="154" text-anchor="middle" fill="#64748b" font-size="10.5">面向公头针脚视角</text>
+          </svg>
+        </div>
+        <ul>
+          <li><strong>负逻辑口诀</strong>：空闲是逻辑 <code>1</code>（<code>-3V ~ -15V</code>），发起始位 <code>0</code> 时电压翻正（<code>+3V ~ +15V</code>）。</li>
+          <li><strong>禁区</strong>：<code>-3V ~ +3V</code> 属于不确定区域，噪声一抬就会把电平推进禁区导致乱码。</li>
+        </ul>
+      </article>
+
+      <!-- 卡片 2：RS-485 手拉手拓扑 -->
+      <article class="tut-card">
+        <h3>2. RS-485 手拉手总线（菊花链）vs 星型接法禁忌</h3>
+        <p>现场多台闸机连同一路 485 时，务必用<strong>屏蔽双绞线一路串到底</strong>，并仅在<strong>最首端和最末端</strong>并联 <code>120Ω</code> 电阻（中间节点不加！）。</p>
+        <div class="svg-box">
+          <svg viewBox="0 0 540 165" xmlns="http://www.w3.org/2000/svg" font-family="PingFang SC, Microsoft YaHei UI, sans-serif">
+            <!-- 正确：手拉手 -->
+            <text x="16" y="24" fill="#34d399" font-size="12" font-weight="700">✓ 正确：手拉手菊花链（两端各 1 个 120Ω）</text>
+            <line x1="38" y1="62" x2="496" y2="62" stroke="#f59e0b" stroke-width="2.8"/>
+            <line x1="38" y1="70" x2="496" y2="70" stroke="#2dd4bf" stroke-width="2.8"/>
+            <!-- 终端电阻 -->
+            <rect x="34" y="54" width="12" height="24" rx="2" fill="#0f172a" stroke="#34d399" stroke-width="2"/>
+            <text x="40" y="94" text-anchor="middle" fill="#34d399" font-size="9.5" font-family="Consolas">120Ω</text>
+            <rect x="490" y="54" width="12" height="24" rx="2" fill="#0f172a" stroke="#34d399" stroke-width="2"/>
+            <text x="496" y="94" text-anchor="middle" fill="#34d399" font-size="9.5" font-family="Consolas">120Ω</text>
+            <!-- 节点 -->
+            <rect x="64" y="42" width="76" height="44" rx="6" fill="#172554" stroke="#60a5fa" stroke-width="1.5"/>
+            <text x="102" y="68" text-anchor="middle" fill="#e0f2fe" font-size="11" font-weight="700">IPC 主站</text>
+            <rect x="190" y="42" width="74" height="44" rx="6" fill="#1f2937" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="227" y="68" text-anchor="middle" fill="#fef3c7" font-size="11">#01 闸机</text>
+            <rect x="296" y="42" width="74" height="44" rx="6" fill="#1f2937" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="333" y="68" text-anchor="middle" fill="#fef3c7" font-size="11">#02 闸机</text>
+            <rect x="402" y="42" width="74" height="44" rx="6" fill="#1f2937" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="439" y="68" text-anchor="middle" fill="#fef3c7" font-size="11">#03 闸机</text>
+
+            <!-- 错误：星型 -->
+            <text x="16" y="122" fill="#fb7185" font-size="12" font-weight="700">✕ 禁忌：星型 / 长分叉（信号反复折射叠加乱码）</text>
+            <line x1="120" y1="145" x2="260" y2="145" stroke="#fb7185" stroke-width="2" stroke-dasharray="5 3"/>
+            <line x1="260" y1="145" x2="360" y2="132" stroke="#fb7185" stroke-width="2" stroke-dasharray="5 3"/>
+            <line x1="260" y1="145" x2="360" y2="156" stroke="#fb7185" stroke-width="2" stroke-dasharray="5 3"/>
+            <line x1="260" y1="145" x2="465" y2="145" stroke="#fb7185" stroke-width="2" stroke-dasharray="5 3"/>
+            <circle cx="260" cy="145" r="5" fill="#fb7185"/>
+          </svg>
+        </div>
+        <ul>
+          <li><strong>差分判决阈值</strong>：通常 <code>V(A) - V(B) &gt; +200mV</code> 为逻辑 <code>1</code>，<code>&lt; -200mV</code> 为逻辑 <code>0</code>。</li>
+          <li><strong>现场第一大坑</strong>：不同芯片/厂商的 <code>A/B</code>（或 <code>D+/D-</code>、<code>485+/485-</code>）丝印偶有相反；若完全收不到回包，先断电对调一次 <code>A/B</code> 试试。</li>
+        </ul>
+      </article>
+
+      <!-- 卡片 3：参数对照表 -->
+      <article class="tut-card">
+        <h3>3. 一表记住 RS-232 vs RS-485 vs 以太网 TCP</h3>
+        <div class="tbl-wrap">
+          <table class="spec-tbl">
+            <thead>
+              <tr><th>维度</th><th>RS-232</th><th>RS-485</th><th>网线 TCP（eGate 18002）</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>层级定位</strong></td><td>物理层串口</td><td>物理层串口</td><td>传输层/应用层网络</td></tr>
+              <tr><td><strong>信号方式</strong></td><td>单端（对 GND）</td><td>差分（A − B）</td><td>以太网差分双绞线</td></tr>
+              <tr><td><strong>拓扑</strong></td><td>1 对 1</td><td>1 对多（常见 32 节点）</td><td>交换机星型任意组网</td></tr>
+              <tr><td><strong>双工</strong></td><td>全双工</td><td>通常两线半双工</td><td>全双工</td></tr>
+              <tr><td><strong>典型距离</strong></td><td>≤15 m</td><td>≤1200 m</td><td>单段 100 m（光纤更远）</td></tr>
+              <tr><td><strong>闸机位置</strong></td><td>本地调试口/读卡器</td><td>多闸机总线/外设模组</td><td>上位机 MY_IPC ↔ 闸机</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- 卡片 4：串口排坑 Checklist -->
+      <article class="tut-card">
+        <h3>4. 闸机现场接串口 6 步排坑 Checklist</h3>
+        <ul>
+          <li><strong>查端口与参数</strong>：确认 USB 转 232/485 对应的 <code>COMx</code>，双方波特率、数据位、校验位、停止位必须完全一致（常见 <code>9600 8N1</code> 或 <code>115200 8N1</code>）。</li>
+          <li><strong>查协议手册</strong>：记住 232/485 只是“公路”，必须搭配上层规约（如 <code>Modbus RTU</code> 或厂商十六进制帧，常含 <code>CRC16</code> 校验）。</li>
+          <li><strong>232 不通</strong>：重点查 <code>TX/RX</code> 是否交叉接反、<code>GND</code> 是否接通。</li>
+          <li><strong>485 不通</strong>：重点查 <code>A/B</code> 是否反接、从站地址是否冲突、是否误开了两台同时发送（总线争用）。</li>
+          <li><strong>长线偶发乱码</strong>：检查是否用了双绞线、远离变频器/电机动力线，以及总线<strong>首尾两端</strong>各挂 <code>120Ω</code> 电阻。</li>
+          <li><strong>和仓库代码区别</strong>：<code>FT120-N / FT120-ND / PG500-128</code> 规格书列的是底层串口 <code>RS232/RS485</code>；而 <code>MY_IPC</code> 与 <code>exp_v1.0</code> 走的是 <code>TCP 18002</code> JSON。</li>
+        </ul>
+      </article>
+    </div>
+  </main>
+  </section>
+
+  <div class="hover-tag" id="hoverTag"></div>
+
+  <!-- 全部使用本地传统 script，零 ES Module、零 fetch、零外部 CDN -->
+  <script src="../模拟仿真/lib/three.min.js"></script>
+  <script src="./js/notes-nav.js"></script>
+  <script src="./js/turnstile_192_data.js"></script>
+  <script src="./js/turnstile_192_glb.js"></script>
+  <script src="./js/turnstile_192_studio.js"></script>
+  <script src="./js/turnstile_192_app.js"></script>
+  <script src="./js/turnstile_comm_data.js"></script>
+  <script src="./js/turnstile_comm_map.js"></script>
+  <script src="./js/rs232_rs485_3d.js"></script>
+</body>
+</html>

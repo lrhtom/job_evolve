@@ -1,0 +1,141 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{6F771179-5559-4D06-BF8B-406730E85ABF}|IPCDemo\\IPCDemo.csproj|d:\\01.\u9879\u76EE\\02.person\\00.local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\ipcdemo260421\\ipcdemo\\ipcdemo\\formmain.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{6F771179-5559-4D06-BF8B-406730E85ABF}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\formmain.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{6F771179-5559-4D06-BF8B-406730E85ABF}|IPCDemo\\IPCDemo.csproj|D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\ipcdemo\\formmain.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{6F771179-5559-4D06-BF8B-406730E85ABF}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\formmain.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{00000000-0000-0000-0000-000000000000}|\u003CSolution\u003E|IPCDemo||{04B8AB82-A572-4FEF-95CE-5222444B6B64}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{6F771179-5559-4D06-BF8B-406730E85ABF}|IPCDemo\\IPCDemo.csproj|D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\ipcdemo\\app.config||{FA3CD31E-987B-443A-9B81-186104E8DAC1}",
+      "RelativeMoniker": "D:0:0:{6F771179-5559-4D06-BF8B-406730E85ABF}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\app.config||{FA3CD31E-987B-443A-9B81-186104E8DAC1}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 12,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:129:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:130:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:131:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:132:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{85201848-e430-4035-8649-f412b84d4778}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:128:0:{75188d03-9892-4ae2-abf1-207126247ce5}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{57d563b6-44a5-47df-85be-f4199ad6b651}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{eefa5220-e298-11d0-8f78-00a0c9110057}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{aa2115a1-9712-457b-9047-dbb71ca2cdd2}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "IPCDemo",
+              "DocumentMoniker": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\IPCDemo\\IPCDemo.csproj",
+              "RelativeDocumentMoniker": "IPCDemo\\IPCDemo.csproj",
+              "ToolTip": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\IPCDemo\\IPCDemo.csproj",
+              "RelativeToolTip": "IPCDemo\\IPCDemo.csproj",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2026-10-08T06:29:58.37Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "FormMain.cs [\u8BBE\u8BA1]",
+              "DocumentMoniker": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\IPCDemo\\FormMain.cs",
+              "RelativeDocumentMoniker": "IPCDemo\\FormMain.cs",
+              "ToolTip": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\IPCDemo\\FormMain.cs [\u8BBE\u8BA1]",
+              "RelativeToolTip": "IPCDemo\\FormMain.cs [\u8BBE\u8BA1]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-04-21T02:58:10.596Z",
+              "EditorCaption": " [\u8BBE\u8BA1]"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "App.config",
+              "DocumentMoniker": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\IPCDemo\\App.config",
+              "RelativeDocumentMoniker": "IPCDemo\\App.config",
+              "ToolTip": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\IPCDemo\\App.config",
+              "RelativeToolTip": "IPCDemo\\App.config",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAsAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000601|",
+              "WhenOpened": "2026-04-21T01:47:47.602Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "FormMain.cs",
+              "DocumentMoniker": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\IPCDemo\\FormMain.cs",
+              "RelativeDocumentMoniker": "IPCDemo\\FormMain.cs",
+              "ToolTip": "D:\\01.\u9879\u76EE\\02.Person\\00.Local\\2026\\\u82F1\u7425\\\u65B0\u52A0\u5761\\IPCDemo260421\\IPCDemo\\IPCDemo\\FormMain.cs",
+              "RelativeToolTip": "IPCDemo\\FormMain.cs",
+              "ViewState": "AgIAAJEDAAAAAAAAAAAYwLYDAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-04-21T01:45:36.565Z",
+              "EditorCaption": ""
+            }
+          ]
+        },
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": -1,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{d78612c7-9962-4b83-95d9-268046dad23a}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{34e76e81-ee4a-11d0-ae2e-00a0c90fffc3}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{0ad07096-bba9-4900-a651-0598d26f6d24}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{a80febb4-e7e0-4147-b476-21aaf2453969}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

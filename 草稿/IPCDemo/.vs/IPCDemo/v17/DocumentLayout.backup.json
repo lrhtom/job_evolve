@@ -1,0 +1,167 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\ipcdemo\\tcpclienthelper.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\tcpclienthelper.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|d:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\ipcdemo\\ipcdemo\\formmain.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\formmain.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\ipcdemo\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\ipcdemo\\model\\basecommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\model\\basecommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\ipcdemo\\app.config||{FA3CD31E-987B-443A-9B81-186104E8DAC1}",
+      "RelativeMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\app.config||{FA3CD31E-987B-443A-9B81-186104E8DAC1}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\ipcdemo\\formmain.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\formmain.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\ipcdemo\\formmain.designer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{009BCA85-FE36-41D3-A843-978E9971493D}|IPCDemo\\IPCDemo.csproj|solutionrelative:ipcdemo\\formmain.designer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 157,
+          "SelectedChildIndex": 4,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "BaseCommand.cs",
+              "DocumentMoniker": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\model\\BaseCommand.cs",
+              "RelativeDocumentMoniker": "IPCDemo\\model\\BaseCommand.cs",
+              "ToolTip": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\model\\BaseCommand.cs",
+              "RelativeToolTip": "IPCDemo\\model\\BaseCommand.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAQAAAARAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T07:58:17.497Z",
+              "IsPinned": true,
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:128:0:{75188d03-9892-4ae2-abf1-207126247ce5}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{57d563b6-44a5-47df-85be-f4199ad6b651}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{aa2115a1-9712-457b-9047-dbb71ca2cdd2}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "TcpClientHelper.cs",
+              "DocumentMoniker": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\TcpClientHelper.cs",
+              "RelativeDocumentMoniker": "IPCDemo\\TcpClientHelper.cs",
+              "ToolTip": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\TcpClientHelper.cs",
+              "RelativeToolTip": "IPCDemo\\TcpClientHelper.cs",
+              "ViewState": "AgIAAAgAAAAAAAAAAAApwFcAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T08:09:15.361Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "App.config",
+              "DocumentMoniker": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\App.config",
+              "RelativeDocumentMoniker": "IPCDemo\\App.config",
+              "ToolTip": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\App.config",
+              "RelativeToolTip": "IPCDemo\\App.config",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAjAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000601|",
+              "WhenOpened": "2026-12-02T08:00:19.964Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "FormMain.cs",
+              "DocumentMoniker": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\FormMain.cs",
+              "RelativeDocumentMoniker": "IPCDemo\\FormMain.cs",
+              "ToolTip": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\FormMain.cs",
+              "RelativeToolTip": "IPCDemo\\FormMain.cs",
+              "ViewState": "AgIAAIEAAAAAAAAAAAAAwKMAAAAJAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T07:41:16.443Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "Program.cs",
+              "DocumentMoniker": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\Program.cs",
+              "RelativeDocumentMoniker": "IPCDemo\\Program.cs",
+              "ToolTip": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\Program.cs",
+              "RelativeToolTip": "IPCDemo\\Program.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAwAAAACAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T07:39:11.005Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "FormMain.cs [\u8BBE\u8BA1]",
+              "DocumentMoniker": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\FormMain.cs",
+              "RelativeDocumentMoniker": "IPCDemo\\FormMain.cs",
+              "ToolTip": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\FormMain.cs [\u8BBE\u8BA1]",
+              "RelativeToolTip": "IPCDemo\\FormMain.cs [\u8BBE\u8BA1]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T07:38:51.639Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "FormMain.Designer.cs",
+              "DocumentMoniker": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\FormMain.Designer.cs",
+              "RelativeDocumentMoniker": "IPCDemo\\FormMain.Designer.cs",
+              "ToolTip": "D:\\destop\\job_\u82F1\u7425\\\u8349\u7A3F\\IPCDemo\\IPCDemo\\FormMain.Designer.cs",
+              "RelativeToolTip": "IPCDemo\\FormMain.Designer.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T07:40:47.935Z"
+            }
+          ]
+        },
+        {
+          "DockedWidth": 243,
+          "SelectedChildIndex": -1,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{d78612c7-9962-4b83-95d9-268046dad23a}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{34e76e81-ee4a-11d0-ae2e-00a0c90fffc3}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{0ad07096-bba9-4900-a651-0598d26f6d24}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

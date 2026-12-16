@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrioTicket Supplier API V3.2 (Preview) 工程全解笔记</title>
+  <link rel="stylesheet" href="./css/prioticket_v32.css" />
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div>
+        <div class="brand-title"><span>PrioTicket API 笔记</span><span class="brand-badge">v3.2</span></div>
+        <div class="brand-sub">Supplier Redemption · OpenAPI 3.0.0</div>
+      </div>
+      <button type="button" class="sidebar-collapse-btn" id="sidebarInnerCloseBtn" title="收起/展开侧边栏">◀</button>
+    </div>
+    <div class="sidebar-scroll" id="sidebarTree"></div>
+    <div class="sidebar-hub" data-nav-hub="prioticket" data-nav-style="tags" data-nav-base="./" data-nav-title="关联技术笔记库入口"></div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobileMenuBtn">☰ 收起目录</button>
+        <nav class="view-tabs" id="viewTabs">
+          <button class="view-tab active" data-view="prereq">00 前置概念与时序</button>
+          <button class="view-tab" data-view="endpoints">01 接口层级手册 (3)</button>
+          <button class="view-tab" data-view="models">02 状态与数据模型 (25)</button>
+          <button class="view-tab" data-view="egate">03 与 eGate 闸机联动</button>
+          <button class="view-tab" data-view="wiki">04 Wiki (UIDEQ) 附录</button>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <select class="note-switcher" id="noteSwitcherSelect" data-nav-switcher="prioticket" data-nav-base="./" aria-label="切换技术笔记" title="在多份关联技术笔记之间一键切换"></select>
+        <div class="search-wrap">
+          <input type="text" id="globalSearch" class="search-input" placeholder="搜索接口 / 状态 / Schema..." />
+          <button class="search-clear" id="searchClear">×</button>
+        </div>
+        <button class="btn-icon" id="themeToggle">🌙 主题</button>
+        <button class="btn-icon" onclick="window.print()">🖨 打印</button>
+      </div>
+    </header>
+
+    <main class="content-wrap">
+      <section class="view-panel active" id="view-prereq"></section>
+      <section class="view-panel" id="view-endpoints"></section>
+      <section class="view-panel" id="view-models"></section>
+      <section class="view-panel" id="view-egate"></section>
+      <section class="view-panel" id="view-wiki"></section>
+    </main>
+  </div>
+</div>
+
+<div class="glossary-fab" id="glossaryFab" role="button" tabindex="0">
+  <span>📖</span><span>名词字典</span><span class="glossary-fab-badge" id="glossaryCountBadge">0</span>
+</div>
+<aside class="glossary-drawer" id="glossaryDrawer">
+  <div class="glossary-drawer-head">
+    <div>
+      <div style="font-weight:800;font-size:14.5px">PrioTicket V3.2 名词字典</div>
+      <div style="font-size:11px;color:var(--text-muted)">悬停正文虚线术语可即时查看释义</div>
+    </div>
+    <button type="button" class="btn-icon" id="glossaryCloseBtn">✕ 关闭</button>
+  </div>
+  <div class="glossary-drawer-controls">
+    <input type="text" class="glossary-search" id="glossarySearchInput" placeholder="搜索术语（如 passcode / RFC 3339 / CITYCARD）..." />
+    <div class="glossary-cats" id="glossaryCatBar"></div>
+  </div>
+  <div class="glossary-list" id="glossaryList"></div>
+</aside>
+<div class="term-tooltip" id="termTooltip" role="tooltip"></div>
+
+<script src="./js/notes-nav.js"></script>
+  <script src="./js/prioticket_v32.js"></script>
+</body>
+</html>

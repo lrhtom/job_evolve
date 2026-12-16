@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MY_IPC · 单门上位机</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./app.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">M</span><span>MY_IPC</span></div>
+      <div class="topbar-right"><span class="scope-label">单门电子票入园</span><span class="live-dot" id="connectionDot"></span><span id="connectionLabel">未启动</span><button id="logoutButton" class="logout-button" type="button" hidden>退出</button></div>
+    </header>
+
+    <main class="workspace">
+      <aside class="settings-panel">
+        <div class="panel-heading">
+          <span class="eyebrow">CONNECTION / 01</span>
+          <h1>连接设置</h1>
+          <p>填写闸机和票务服务地址，保存后启动上位机。</p>
+        </div>
+
+        <form id="configForm">
+          <fieldset>
+            <legend>闸机 TCP</legend>
+            <label>快捷选择闸机
+              <select id="gatePreset">
+                <option value="192.168.10.86:18002">CH-1 实机 (DHCP·在线) · 192.168.10.86:18002</option>
+                <option value="192.168.1.170:18002">CH-1 实机 (静态·双门) · 192.168.1.170:18002</option>
+                <option value="192.168.1.41:18002">CH3 控制台 (单门·离线) · 192.168.1.41:18002</option>
+                <option value="192.168.1.42:18002">CH-4 控制台 (双门·离线) · 192.168.1.42:18002</option>
+                <option value="192.168.1.55:18002">CH-N-01 南入口 (双门·离线) · 192.168.1.55:18002</option>
+                <option value="192.168.1.170:17001">C# Release.zip · 192.168.1.170:17001</option>
+                <option value="192.168.10.51:17001">C# IPCDemo 预设 · 192.168.10.51:17001</option>
+                <option value="192.168.10.41:17001">C# IPCDemo 预设 · 192.168.10.41:17001</option>
+                <option value="127.0.0.1:18002">本机 eGate 仿真 · 127.0.0.1:18002</option>
+                <option value="127.0.0.1:17001">C# App.config 默认 · 127.0.0.1:17001</option>
+                <option value="">自定义地址（手动填写）</option>
+              </select>
+            </label>
+            <div class="form-row two-columns">
+              <label>IP 或主机名<input name="gateHost" type="text" required autocomplete="off" placeholder="192.168.10.86"></label>
+              <label>端口<input name="gatePort" type="number" min="1" max="65535" required placeholder="18002"></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>PrioTicket HTTP</legend>
+            <label>API 基础地址<input name="ticketBase" type="url" required autocomplete="off" placeholder="http://127.0.0.1:18080/v3.2/supplier"></label>
+            <label>Client ID<input name="clientId" type="text" required autocomplete="off"></label>
+            <label>Client Secret<input name="clientSecret" type="password" autocomplete="new-password" placeholder="留空则沿用已保存的值"></label>
+            <label>API Key<input name="apiKey" type="password" autocomplete="new-password" placeholder="可选，留空则沿用已保存的值"></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>通行控制</legend>
+            <label>安全区清空等待时间<span class="input-with-suffix"><input name="passTimeoutSeconds" type="number" min="1" max="300" required><span>秒</span></span></label>
+          </fieldset>
+          <button class="save-button" id="saveButton" type="submit">保存连接设置</button>
+        </form>
+      </aside>
+
+      <section class="operations-panel" aria-label="运行状态">
+        <div class="operations-header">
+          <div><span class="eyebrow">SINGLE GATE / 01</span><h2>通行控制台</h2></div>
+          <div class="action-group"><label class="mode-picker">运行模式<select id="runMode"><option value="auto">单门自动核销</option><option value="manual">IPCDemo 手动控制</option></select></label><button id="startButton" class="primary-button" type="button">启动 IPC</button><button id="stopButton" class="secondary-button" type="button" disabled>停止</button></div>
+        </div>
+        <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+
+        <div class="status-grid">
+          <article class="status-card main-status"><span class="card-label">当前阶段</span><strong id="phaseValue">未启动</strong><span class="card-detail" id="phaseDetail">等待启动</span></article>
+          <article class="status-card"><span class="card-label">1 号门</span><strong id="doorValue">未知</strong><span class="card-detail">以闸机查询结果为准</span></article>
+          <article class="status-card" id="doorBCard" hidden><span class="card-label">2 号门</span><strong id="doorBValue">未知</strong><span class="card-detail">以闸机查询结果为准</span></article>
+          <article class="status-card"><span class="card-label">最近票态</span><strong id="ticketValue">未查询</strong><span class="card-detail">核销确认后才放行</span></article>
+        </div>
+
+        <div class="flow-card" id="autoFlow">
+          <div class="section-title"><span class="eyebrow">PASSAGE FLOW</span><h3>单门通行</h3></div>
+          <div class="flow-track" aria-label="扫码，验票，开门，安全区清空，关门">
+            <div class="flow-step"><span class="step-node">01</span><span>扫码</span></div>
+            <div class="flow-step"><span class="step-node">02</span><span>查票核销</span></div>
+            <div class="flow-step"><span class="step-node">03</span><span>开门</span></div>
+            <div class="flow-step"><span class="step-node">04</span><span>安全区清空</span></div>
+            <div class="flow-step"><span class="step-node">05</span><span>关门</span></div>
+          </div>
+        </div>
+
+        <section class="operator-panel" id="manualControls" hidden aria-label="IPCDemo 手动控制">
+          <div class="section-title"><span class="eyebrow">DEVICE CONTROL</span><h3>IPCDemo 手动控制</h3></div>
+          <p class="operator-intro">手动模式提供原版命令与 LED 场景。双门命令需要连接支持双门协议的设备。</p>
+
+          <div class="operator-grid">
+            <div class="operator-group">
+              <h4>门控</h4>
+              <label>自选开门方向<select id="openDirect"><option value="1">方向 1</option><option value="2">方向 2</option></select></label>
+              <div class="button-grid">
+                <button data-action="demo-door" data-door="1" data-status="1" data-variant="normal">开 A · 正常</button>
+                <button data-action="demo-door" data-door="1" data-status="0" data-variant="normal">关 A · 正常</button>
+                <button data-action="demo-door" data-door="2" data-status="1" data-variant="normal">开 B · 正常</button>
+                <button data-action="demo-door" data-door="2" data-status="0" data-variant="normal">关 B · 正常</button>
+                <button data-action="demo-door" data-door="1" data-status="1" data-variant="alternate">开 A · 自选方向</button>
+                <button data-action="demo-door" data-door="1" data-status="0" data-variant="alternate">关 A · 方向 2</button>
+                <button data-action="demo-door" data-door="2" data-status="1" data-variant="alternate">开 B · 自选方向</button>
+                <button data-action="demo-door" data-door="2" data-status="0" data-variant="alternate">关 B · 方向 2</button>
+              </div>
+              <button class="wide-command" data-action="door-status">查询门状态</button>
+            </div>
+
+            <div class="operator-group">
+              <h4>LED 指示灯</h4>
+              <div class="input-pair"><label>灯组<select id="ledGroup"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label><label>灯态<select id="ledColor"></select></label></div>
+              <button class="wide-command" data-action="led">设置所选灯组</button>
+              <div class="input-pair"><label>原版灯光预设<select id="ledPreset"><option value="1">场景 1 · A 反向</option><option value="2">场景 2 · B 反向</option><option value="3">场景 3 · A 正常</option><option value="4">场景 4 · B 正常</option><option value="5">场景 5 · FR 失败</option><option value="6">场景 6 · 入侵</option><option value="7">全部灯组</option><option value="8">复位灯组</option></select></label><div class="inline-options"><label><input id="cardlessOption" type="checkbox">Cardless</label><label><input id="frOption" type="checkbox">FR</label></div></div>
+              <div class="button-grid"><button data-action="led-preset">发送预设</button><button data-action="led-test">运行 LED 测试</button></div>
+            </div>
+
+            <div class="operator-group">
+              <h4>通行模式与方向</h4>
+              <div class="input-pair"><label>进场模式<select id="entryMode"><option value="1">1 · Normal</option><option value="2">2 · Cardless</option></select></label><label>FR 模式<select id="frMode"><option value="1">1 · No FR</option><option value="2">2 · 1:1</option><option value="3">3 · POTD</option></select></label></div>
+              <div class="button-grid"><button data-action="pass-mode-query">查询通行模式</button><button data-action="pass-mode-set">设置通行模式</button></div>
+              <div class="input-pair"><label>通行方向<select id="passDirect"><option value="1">1 · ENTER</option><option value="2">2 · EXIT</option><option value="3">3 · BOTH</option></select></label><button class="field-button" data-action="pass-direct">设置方向</button></div>
+            </div>
+
+            <div class="operator-group">
+              <h4>人脸识别与提示音</h4>
+              <div class="input-pair"><label>FR 指令<select id="frSignal"><option>NONE</option><option>HLGA</option><option>BIDIR</option><option>ENTRY_CARDLESS</option><option>ENTRY_FR</option><option>ENTRY_POTD</option><option>EXIT</option><option>WAKE_UP</option><option>STANDBY</option><option>TIMESTAMP</option></select></label><label>门<select id="frDoor"><option value="1">门 1</option><option value="2">门 2</option></select></label></div>
+              <div class="button-grid"><button data-action="fr-start">发送 START_FR</button><button data-action="fr-failed">FR 失败场景</button></div>
+              <div class="input-pair"><label>提示音编号<select id="voice"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label><button class="field-button" data-action="buzzer">播放提示音</button></div>
+            </div>
+
+            <div class="operator-group full-width">
+              <h4>告警、事件与人数</h4>
+              <label class="monitor-toggle"><input id="monitorIntrusion" type="checkbox">监测入侵事件</label>
+              <div class="alert-strip"><span id="safetyAlert">安全区 · 正常</span><span id="verificationAlert">验证区 · 正常</span><span id="mantrapAlert">Mantrap · 正常</span><span id="intrusionAlert">Intrusion · 正常</span></div>
+              <div class="count-strip"><span>A 入 <strong id="countAEnter">0</strong></span><span>A 出 <strong id="countALeave">0</strong></span><span>B 入 <strong id="countBEnter">0</strong></span><span>B 出 <strong id="countBLeave">0</strong></span></div>
+              <div class="button-grid four-buttons"><button data-action="alarm-clear">清除设备告警</button><button data-action="event-reset">重置事件显示</button><button data-action="intrusion-start">触发入侵提示</button><button data-action="intrusion-stop">停止入侵提示</button></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="event-card">
+          <div class="section-title"><span class="eyebrow">EVENT STREAM</span><h3>运行记录</h3></div>
+          <div class="event-list" id="eventList" aria-live="polite"><p class="empty-state">启动 IPC 后，连接和通行事件会显示在这里。</p></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="login-overlay" id="loginOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <form class="login-card" id="loginForm">
+      <div class="brand"><span class="brand-mark">M</span><span>MY_IPC</span></div>
+      <h2 id="loginTitle">控制台登录</h2>
+      <p class="login-desc">当前已启用访问保护，请输入启动服务时设置的管理密码。</p>
+      <label>管理密码<input id="loginPassword" type="password" required autocomplete="current-password" placeholder="请输入控制台密码"></label>
+      <p class="login-error" id="loginError" role="alert" hidden></p>
+      <button class="primary-button login-submit" id="loginSubmit" type="submit">登录控制台</button>
+    </form>
+  </div>
+</body>
+</html>

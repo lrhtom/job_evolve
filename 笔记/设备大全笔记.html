@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>设备大全笔记 · 英琥闸机节点与外设总台账</title>
+  <link rel="stylesheet" href="./css/devices_inventory.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-left">
+      <button type="button" class="btn menu-btn" id="menuBtn">☰ 目录</button>
+      <div class="brand"><span>🗂 设备大全笔记</span><span class="tag">已核实台账</span></div>
+    </div>
+    <div class="top-right">
+      <input type="search" class="search" id="searchInput" placeholder="搜 IP / 通道 / 端口 / 串口 / 外设..." />
+      <button type="button" class="btn" id="themeBtn">🌙 暗色</button>
+      <button type="button" class="btn" onclick="window.print()">🖨 打印</button>
+    </div>
+  </header>
+  <div class="mask" id="navMask"></div>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-scroll">
+        <div class="group-t">台账目录</div>
+        <a class="nav-a active" href="#sec-overview">00 总览与拓扑</a>
+        <a class="nav-a" href="#sec-online">01 在线 RK356X 主控板 (3)</a>
+        <a class="nav-a" href="#sec-registry">02 控制台登记闸机 (4)</a>
+        <a class="nav-a" href="#sec-periph">03 双门外设与硬件清单</a>
+        <a class="nav-a" href="#sec-presets">04 历史预设与避坑红线</a>
+      </div>
+      <div class="sidebar-hub" data-nav-hub="devices" data-nav-style="group" data-nav-base="./" data-nav-title="关联离线笔记"></div>
+    </aside>
+    <main class="main">
+      <div class="wrap">
+        <section class="card hero" id="sec-overview">
+          <h1>英琥设备大全笔记（已核实硬件 · IP · 端口 · 外设总台账）</h1>
+          <p>汇总 2026-12-14 内网只读 SSH 勘察快照、<code>10.85</code> 控制台 SQLite（<code>control_panel.db</code>）登记名单、<code>MY_IPC</code> 预设地址以及双门原型测试资料中的真实硬件与外设。<strong>本页不记录任何明文密码或密钥。</strong></p>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-l">在线 RK356X 主控板</div><div class="kpi-v">3 块</div><div class="kpi-s">10.86 / 10.85 / 10.94</div></div>
+            <div class="kpi"><div class="kpi-l">控制台登记闸机</div><div class="kpi-v">4 台</div><div class="kpi-s">1 在线 · 3 离线</div></div>
+            <div class="kpi"><div class="kpi-l">主要 TCP 端口</div><div class="kpi-v">4 个</div><div class="kpi-s">22 / 8080 / 18002 / 17001</div></div>
+            <div class="kpi"><div class="kpi-l">已知核心外设</div><div class="kpi-v">10 类</div><div class="kpi-s">含门控/读卡/FR/雷达</div></div>
+          </div>
+          <div class="svg-box">
+            <svg viewBox="0 0 880 156" xmlns="http://www.w3.org/2000/svg">
+              <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1b664f"/></marker></defs>
+              <rect x="18" y="28" width="210" height="96" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+              <text x="123" y="54" text-anchor="middle" font-size="11.8" font-weight="800" fill="#1d4ed8">控制台 ControlPanel</text>
+              <text x="123" y="75" text-anchor="middle" font-size="10.2" font-family="Consolas,monospace" fill="#334155">192.168.10.85 / 1.250</text>
+              <text x="123" y="95" text-anchor="middle" font-size="9.6" fill="#475569">Web :8080 · SQLite WAL</text>
+              <text x="123" y="112" text-anchor="middle" font-size="9.2" fill="#64748b">登记 4 台 :18002 闸机</text>
+
+              <rect x="332" y="16" width="240" height="120" rx="8" fill="#eef7f3" stroke="#2b7a62" stroke-width="1.8"/>
+              <text x="452" y="42" text-anchor="middle" font-size="11.8" font-weight="800" fill="#1b664f">CH-1 GateAgent（在线）</text>
+              <text x="452" y="63" text-anchor="middle" font-size="10.2" font-family="Consolas,monospace" fill="#334155">192.168.10.86 / 1.170</text>
+              <text x="452" y="83" text-anchor="middle" font-size="9.5" font-family="Consolas,monospace" fill="#1b664f">:18002 控制 · :16002 雷达 · :8080</text>
+              <text x="452" y="103" text-anchor="middle" font-size="9.4" fill="#475569">ttyS2(9600)→TD门控 · S5/S0→FR</text>
+              <text x="452" y="121" text-anchor="middle" font-size="9.1" fill="#b45309">S3:19200 / S4:38400 → 2RD</text>
+
+              <rect x="652" y="28" width="210" height="96" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+              <text x="757" y="54" text-anchor="middle" font-size="11.8" font-weight="800" fill="#b45309">3DGateDoor（在线）</text>
+              <text x="757" y="75" text-anchor="middle" font-size="10.2" font-family="Consolas,monospace" fill="#334155">192.168.10.94 / 10.11</text>
+              <text x="757" y="95" text-anchor="middle" font-size="9.6" fill="#475569">Web :8080 · ttyS3 → 0x65</text>
+              <text x="757" y="112" text-anchor="middle" font-size="9.2" fill="#be123c">:17001 单雷达连接（勿抢连!）</text>
+
+              <line x1="228" y1="76" x2="328" y2="76" stroke="#1b664f" stroke-width="1.8" marker-end="url(#arr)"/>
+              <text x="278" y="67" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1b664f">TCP 心跳</text>
+              <text x="278" y="91" text-anchor="middle" font-size="8.6" font-family="Consolas,monospace" fill="#475569">1.170:18002</text>
+            </svg>
+          </div>
+          <div class="callout"><strong>实机红线：</strong><code>192.168.10.94:17001</code> 为<strong>单雷达连接</strong>口（当前接入 <code>192.168.10.221</code>），切勿用脚本或端口扫描探测以免踢断业务雷达。</div>
+        </section>
+
+        <section class="card" id="sec-online">
+          <h2><span>01 · 局域网在线 RK356X 主控板（3 块 · 2026-12-14 快照）</span><span class="badge b-ok">已勘察</span></h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>名称 / 角色</th><th>IP 地址（主/次）</th><th>核心服务与端口</th><th>串口与已知异常</th><th>状态</th></tr></thead>
+            <tbody id="onlineBody"></tbody>
+          </table></div>
+        </section>
+
+        <section class="card" id="sec-registry">
+          <h2><span>02 · 控制台（10.85）登记的 18002 闸机台账</span><span class="badge b-blue">control_panel.db</span></h2>
+          <div class="chips" id="filterChips">
+            <button type="button" class="chip active" data-flt="all">全部</button>
+            <button type="button" class="chip" data-flt="online">在线</button>
+            <button type="button" class="chip" data-flt="offline">离线</button>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>ID</th><th>通道名</th><th>地址与端口</th><th>分组 / 模式</th><th>状态说明</th></tr></thead>
+            <tbody id="registryBody"></tbody>
+          </table></div>
+        </section>
+
+        <section class="card" id="sec-periph">
+          <h2><span>03 · 闸机外设与硬件清单</span><span class="badge b-ok">双门 + 机型</span></h2>
+          <p>更详尽的机型参数请跳往 <a href="./产品类型_闸机硬件笔记.html">产品类型与闸机硬件选型笔记 ↗</a>（已并入原 Prototype 双门原型测试 v3.1 的 84 项用例与 Demo 对照）。</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>外设 / 组件</th><th>在通道中的位置 / 接口</th><th>说明与核对点</th></tr></thead>
+            <tbody id="periphBody"></tbody>
+          </table></div>
+        </section>
+
+        <section class="card" id="sec-presets">
+          <h2><span>04 · 历史预设（MY_IPC / C# Demo）与排查避坑</span><span class="badge b-warn">勿混淆</span></h2>
+          <div class="callout warn"><strong>本机代理假阳性坑：</strong>Windows 调试机若开启 <code>Meta</code> TUN 网卡，对不在线的 <code>192.168.10.41/10.50/10.51</code> 任意 TCP 端口可能假返回“连通”；务必以真协议响应或无代理 Linux 板端 <code>eth0</code> 直测为准。</div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>地址与端口</th><th>来源 / 含义</th><th>是否建议加入默认控门列表</th></tr></thead>
+            <tbody id="presetBody"></tbody>
+          </table></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="./js/notes-nav.js"></script>
+  <script src="./js/devices_inventory.js"></script>
+</body>
+</html>

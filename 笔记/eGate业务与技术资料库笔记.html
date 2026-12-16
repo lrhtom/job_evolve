@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>eGate 业务与技术资料库 · 工程笔记与协议全解 (v1.2)</title>
+  <link rel="stylesheet" href="./css/egate_v12.css" />
+</head>
+<body>
+<div class="app-shell">
+  <!-- 左侧详细层级目录树 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div>
+        <div class="brand-title">
+          <span>eGate 技术笔记</span>
+          <span class="brand-badge">v1.2</span>
+        </div>
+        <div class="brand-sub">新加坡智能闸机项目 · 资料库全景</div>
+      </div>
+      <button type="button" class="sidebar-collapse-btn" id="sidebarInnerCloseBtn" title="收起/展开侧边栏">◀</button>
+    </div>
+    <div class="sidebar-scroll" id="sidebarTree"></div>
+    <div class="sidebar-hub" data-nav-hub="egate" data-nav-style="tags" data-nav-base="./" data-nav-title="关联技术笔记库入口"></div>
+  </aside>
+
+  <!-- 主工作区 -->
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" title="收缩/展开左侧目录栏">☰ 收起目录</button>
+        <nav class="view-tabs" id="viewTabs">
+          <button class="view-tab active" data-view="prereq">00 前置知识</button>
+          <button class="view-tab" data-view="overview">01 业务全景</button>
+          <button class="view-tab" data-view="files">02 文件与源码</button>
+          <button class="view-tab" data-view="protocol">03 协议层级树</button>
+          <button class="view-tab" data-view="pdfpages">04 PDF 24页分页</button>
+          <button class="view-tab" data-view="diff">05 差异与隐患</button>
+        </nav>
+        <div class="ticket-layout-switch" id="ticketLayoutSwitch" role="group" aria-label="电子票入园通道模式">
+          <button type="button" class="seq-tab-btn" data-layout="single" aria-pressed="false">单门模式</button>
+          <button type="button" class="seq-tab-btn active" data-layout="dual" aria-pressed="true">双门模式</button>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <select class="note-switcher" id="noteSwitcherSelect" data-nav-switcher="egate" data-nav-base="./" aria-label="切换技术笔记" title="在多份关联技术笔记之间一键切换"></select>
+        <div class="search-wrap">
+          <input type="text" id="globalSearch" class="search-input" placeholder="搜索指令 / 字段 / 文件名 / 中文..." />
+          <button class="search-clear" id="searchClear" title="清空">×</button>
+        </div>
+        <button class="btn-icon" id="themeToggle" title="切换深浅主题">🌙 主题</button>
+        <button class="btn-icon" onclick="window.print()" title="打印 / 导出分页PDF">🖨 打印</button>
+      </div>
+    </header>
+
+    <main class="content-wrap">
+      <div class="search-result-banner" id="searchBanner">
+        <span id="searchBannerText"></span>
+        <button class="chip-btn" id="searchResetBtn">清除筛选</button>
+      </div>
+
+      <!-- 视图 0：前置知识要领 -->
+      <section class="view-panel active" id="view-prereq"></section>
+
+      <!-- 视图 1：业务全景与通信架构 -->
+      <section class="view-panel" id="view-overview"></section>
+
+      <!-- 视图 2：资料库每个文件的作用与源码解析 -->
+      <section class="view-panel" id="view-files"></section>
+
+      <!-- 视图 3：协议 v1.2 详细层级树（含27条指令 + Demo独有指令） -->
+      <section class="view-panel" id="view-protocol"></section>
+
+      <!-- 视图 4：eGate PDF 原文 24 页分页浏览 -->
+      <section class="view-panel" id="view-pdfpages"></section>
+
+      <!-- 视图 5：版本差异对照与代码隐患清单 -->
+      <section class="view-panel" id="view-diff"></section>
+    </main>
+  </div>
+</div>
+
+<!-- 可拖拽名词字典悬浮球 + 字典浮窗 + 全局虚线名词解释 Tooltip -->
+<div class="glossary-fab" id="glossaryFab" role="button" tabindex="0" title="拖动可调整位置，点击打开全笔记名词字典">
+  <span>📖</span>
+  <span>名词字典</span>
+  <span class="glossary-fab-badge" id="glossaryCountBadge">0</span>
+</div>
+
+<aside class="glossary-drawer" id="glossaryDrawer" aria-label="eGate 名词字典">
+  <div class="glossary-drawer-head">
+    <div>
+      <div class="glossary-drawer-title">eGate 全笔记名词字典</div>
+      <div style="font-size:11px;color:var(--text-muted)">笔记正文中带虚线下划线的术语均可悬停查看</div>
+    </div>
+    <button type="button" class="btn-icon" id="glossaryCloseBtn" style="padding:4px 10px">✕ 关闭</button>
+  </div>
+  <div class="glossary-drawer-controls">
+    <input type="text" class="glossary-search" id="glossarySearchInput" placeholder="搜索术语缩写 / 中文含义 / 英文全称..." />
+    <div class="glossary-cats" id="glossaryCatBar"></div>
+  </div>
+  <div class="glossary-list" id="glossaryList"></div>
+</aside>
+
+<div class="term-tooltip" id="termTooltip" role="tooltip"></div>
+
+<script src="./js/notes-nav.js"></script>
+  <script src="./js/egate_v12_1_files.js"></script>
+
+<script src="./js/egate_v12_2_cmds.js"></script>
+
+<script src="./js/egate_v12_3_app.js"></script>
+</body>
+</html>

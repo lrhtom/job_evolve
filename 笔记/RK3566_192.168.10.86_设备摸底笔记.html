@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RK3566 GateAgent 主控板（192.168.10.86）设备摸底笔记</title>
+  <link rel="stylesheet" href="./css/rk3566_1086.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-left">
+      <button type="button" class="btn menu-btn" id="menuBtn">☰ 目录</button>
+      <div class="brand">
+        <span>RK3566 摸底笔记</span>
+        <span class="brand-tag">192.168.10.86</span>
+      </div>
+      <nav class="tabs" id="tabBar">
+        <button type="button" class="tab-btn active" data-view="overview">00 总览与硬件</button>
+        <button type="button" class="tab-btn" data-view="arch">01 架构与串口</button>
+        <button type="button" class="tab-btn" data-view="config">02 配置与版本</button>
+        <button type="button" class="tab-btn" data-view="logs">03 日志与通信帧</button>
+        <button type="button" class="tab-btn" data-view="risks">04 排雷与运维</button>
+        <button type="button" class="tab-btn" data-view="docs">05 目录树与说明</button>
+      </nav>
+    </div>
+    <div class="top-right">
+      <div class="search-wrap">
+        <input type="text" id="searchInput" class="search-input" placeholder="高亮关键词 (ttyS3 / 18002 / 1126)..." />
+        <button type="button" id="searchClr" class="search-clr" title="清空">×</button>
+      </div>
+      <button type="button" class="btn" id="themeBtn">🌙 暗色</button>
+      <button type="button" class="btn" onclick="window.print()">🖨 打印</button>
+    </div>
+  </header>
+
+  <div class="mask" id="navMask"></div>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-scroll" id="outlineNav"></div>
+      <div class="sidebar-hub" data-nav-hub="rk3566" data-nav-style="badges" data-nav-base="./" data-nav-title="关联离线技术笔记"></div>
+    </aside>
+
+    <main class="main">
+      <div class="wrap">
+        <!-- ==================== 00 总览与硬件 ==================== -->
+        <section class="view active" id="view-overview">
+          <div class="card card-hero">
+            <div class="eyebrow">DEVICE SNAPSHOT · 2026-12-14 13:39 CST · READ-ONLY SCAN</div>
+            <h1>Rockchip RK3566 GateAgent 主控板摸底笔记</h1>
+            <p>通过 SSH 对 <code>192.168.10.86</code> 执行全程只读勘察确认：该主机正是双门 Mantrap 闸机的 <strong>GateAgent (MQ) 核心代理板</strong>，同时提供 TCP <code>18002</code> 控制口、<code>16002</code> 2D 雷达口、<code>8080</code> Web 管理台，并独占控制 5 路板载 UART 串口。</p>
+            <div class="kpi-grid">
+              <div class="kpi"><div class="kpi-l">主控 SoC / 系统</div><div class="kpi-v">RK3566</div><div class="kpi-s">4 核 aarch64 · Buildroot</div></div>
+              <div class="kpi"><div class="kpi-l">内存 / 可用存储</div><div class="kpi-v">1.9 GiB</div><div class="kpi-s">/userdata 23G（已用 2%）</div></div>
+              <div class="kpi"><div class="kpi-l">核心业务端口</div><div class="kpi-v">18002 / 8080</div><div class="kpi-s">另启 16002（2D 雷达）</div></div>
+              <div class="kpi"><div class="kpi-l">活跃 UART 串口</div><div class="kpi-v">5 / 6 占用</div><div class="kpi-s">ttyS0/2/3/4/5 · S1 空闲</div></div>
+              <div class="kpi"><div class="kpi-l">当前运行包</div><div class="kpi-v">1210.r3</div><div class="kpi-s">PID 600 GateAgent · 1.4MB</div></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h2><span>登录与管理入口</span><span class="badge b-amber">仅限内网调试</span></h2>
+              <div class="code-wrap">
+                <div class="code-head"><span>SSH 登录</span><button type="button" class="copy-btn" data-copy="ssh root@192.168.10.86">复制命令</button></div>
+                <pre>ssh root@192.168.10.86
+# 密码：rockchip（仅限内网调试设备，勿外传/勿入公开库）
+# 备用静态网段：192.168.1.170（同挂载于 eth0）</pre>
+              </div>
+              <div class="code-wrap">
+                <div class="code-head"><span>Web 管理平台（manage_service）</span><button type="button" class="copy-btn" data-copy="http://192.168.10.86:8080/">复制地址</button></div>
+                <pre>http://192.168.10.86:8080/   （或 http://192.168.1.170:8080/）
+标题：GateAgent 设备管理 (MQ)
+账号：admin（密码位于 /userdata/app/gateagent/config/manage.json，已脱敏）</pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2><span>系统指纹与资源快照</span><span class="badge b-green">在线正常</span></h2>
+              <div class="tbl-wrap"><table>
+                <tbody>
+                  <tr><th>板卡型号</th><td class="mono">Rockchip RK3566 HXB LP4 V40 Board</td></tr>
+                  <tr><th>主机名 / 用户</th><td class="mono">RK356X / root（运行时长 3h00m）</td></tr>
+                  <tr><th>内核 / OS</th><td class="mono">Linux 4.19.232 aarch64 · Buildroot 2018.02-rc3</td></tr>
+                  <tr><th>内存 / Swap</th><td class="mono">已用 97Mi / 可用 1.8Gi / Swap 0B</td></tr>
+                  <tr><th>磁盘分区</th><td class="mono">/ 5.9G(14%) · /oem 122M(12%) · /userdata 23G(2%)</td></tr>
+                  <tr><th>工具链</th><td class="mono">sqlite3 3.21.0 · tcpdump 4.9.2 · wget（无 Python/Go/Node）</td></tr>
+                  <tr><th>时区 / 时间</th><td class="mono">/etc/timezone = Etc/UTC · date 显示 CST</td></tr>
+                </tbody>
+              </table></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2><span>板载网络接口与活跃进程</span><span class="badge b-blue">双 IP + 2 个业务进程</span></h2>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>接口 / 进程</th><th>地址 / PID</th><th>角色说明</th><th>状态 / 备注</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">eth0</td><td class="mono">192.168.1.170/24<br>192.168.10.86/24</td><td>千兆全双工（MAC <code>02:16:b4:83:bd:8e</code>）；静态 <code>1.170</code> 写死在 <code>/etc/network/interfaces</code>，<code>10.86</code> 来自 <code>dhcpcd</code></td><td><span class="badge b-amber">RX dropped 14483</span></td></tr>
+                <tr><td class="mono">wlan0</td><td class="mono">169.254.14.96/16</td><td><code>aic8800</code> Wi-Fi 已启未连网</td><td><span class="badge b-gray">未连接</span></td></tr>
+                <tr><td class="mono">./GateAgent</td><td class="mono">PID 600 · 1.4MB</td><td>C++ 主代理程序，工作目录 <code>/userdata/app/gateagent</code>，CPU 4%</td><td><span class="badge b-green">运行中</span></td></tr>
+                <tr><td class="mono">./manage_service</td><td class="mono">PID 601 · 28MB</td><td>Web 配置后台（<code>:8080</code>），提供 <code>static/index.html</code> 管理界面</td><td><span class="badge b-green">运行中</span></td></tr>
+                <tr><td class="mono">process_monitor</td><td class="mono">未运行</td><td>定时重启守护（<code>monitor.ini</code> 配了 <code>19:37</code> 重启 <code>GateAgent</code>）</td><td><span class="badge b-gray">未启动</span></td></tr>
+                <tr><td class="mono">基础守护</td><td class="mono">dropbear / adbd / ptp4l</td><td>SSH(<code>22</code>)、ADB(<code>5555</code>)、NTP(<code>123</code>)、PTP(<code>319/320</code>)、dnsmasq(<code>53/67/68</code>)、weston 桌面</td><td><span class="badge b-blue">系统服务</span></td></tr>
+              </tbody>
+            </table></div>
+          </div>
+        </section>
+
+        <!-- ==================== 01 架构与串口 ==================== -->
+        <section class="view" id="view-arch">
+          <div class="card card-hero">
+            <h2><span>全链路拓扑：上位机 ↔ RK3566 ↔ 5 路物理串口</span><span class="badge b-green">原生 SVG</span></h2>
+            <p>所有 IP、端口、PID 与串口映射均来自板卡实时 <code>/proc</code>、<code>tcp6</code> 与 <code>config.json</code>；注意 USB 口 <code>1a86:8091</code> 仅识别为 USB HUB，6 路 <code>ttyS*</code> 均是 SoC 板载 UART。</p>
+            <div class="svg-card">
+              <svg viewBox="0 0 920 350" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei UI',Consolas,sans-serif">
+                <defs>
+                  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2b7a62"/>
+                  </marker>
+                  <marker id="arrWarn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+                  </marker>
+                </defs>
+                <!-- 左侧：上位机与客户端 -->
+                <rect x="20" y="34" width="210" height="72" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+                <text x="125" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">上位机 / CP 客户端 #1</text>
+                <text x="125" y="80" text-anchor="middle" font-size="11.5" font-family="Consolas" fill="#1d4ed8">192.168.1.250:52436</text>
+                <text x="125" y="96" text-anchor="middle" font-size="10.5" fill="#475569">持续发 HEART_BEAT (30s)</text>
+
+                <rect x="20" y="128" width="210" height="72" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+                <text x="125" y="154" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">上位机 / IPC #2</text>
+                <text x="125" y="174" text-anchor="middle" font-size="11.5" font-family="Consolas" fill="#1d4ed8">192.168.1.100:60387</text>
+                <text x="125" y="190" text-anchor="middle" font-size="10.5" fill="#dc2626">反向 17002 端口拒连 ✕</text>
+
+                <rect x="20" y="232" width="210" height="62" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+                <text x="125" y="258" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">调试电脑（本机）</text>
+                <text x="125" y="278" text-anchor="middle" font-size="11" font-family="Consolas" fill="#475569">SSH :22 / Web :8080</text>
+
+                <!-- 中间：RK3566 主控板 -->
+                <rect x="305" y="16" width="295" height="316" rx="10" fill="#eef7f3" stroke="#1b664f" stroke-width="2"/>
+                <text x="452" y="40" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1b664f">RK3566 主控板 (eth0 双 IP)</text>
+                <text x="452" y="57" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#334155">192.168.1.170  |  192.168.10.86</text>
+
+                <rect x="325" y="74" width="255" height="148" rx="8" fill="#ffffff" stroke="#2b7a62" stroke-width="1.5"/>
+                <text x="452" y="96" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">GateAgent (PID 600 · 1.4MB)</text>
+                <text x="452" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#1b664f">TCP :18002 控制 | :16002 2D雷达</text>
+                <rect x="340" y="126" width="108" height="36" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+                <text x="394" y="148" text-anchor="middle" font-size="10.5" fill="#334155">BusinessFlow</text>
+                <rect x="456" y="126" width="110" height="36" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+                <text x="511" y="148" text-anchor="middle" font-size="10.5" fill="#334155">TwoRdPassage</text>
+                <rect x="340" y="170" width="108" height="36" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+                <text x="394" y="192" text-anchor="middle" font-size="10.5" fill="#334155">TdCommModule</text>
+                <rect x="456" y="170" width="110" height="36" rx="5" fill="#fef2f2" stroke="#fca5a5"/>
+                <text x="511" y="192" text-anchor="middle" font-size="10.5" fill="#b91c1c">IpcComm (60s)</text>
+
+                <rect x="325" y="236" width="255" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+                <text x="452" y="258" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">manage_service (PID 601)</text>
+                <text x="452" y="275" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#475569">HTTP :8080 · static/index.html</text>
+
+                <text x="452" y="314" text-anchor="middle" font-size="10" font-family="Consolas" fill="#64748b">logs/GateAgent_2026-12-14.log (4.5MB)</text>
+
+                <!-- 右侧：5 路活跃串口 -->
+                <rect x="665" y="26" width="235" height="46" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
+                <text x="782" y="46" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">Door 1 人脸 (232转韦根)</text>
+                <text x="782" y="62" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#b45309">/dev/ttyS5 · 9600 · fr</text>
+
+                <rect x="665" y="84" width="235" height="46" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
+                <text x="782" y="104" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">Door 2 人脸 (232转韦根)</text>
+                <text x="782" y="120" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#b45309">/dev/ttyS0 · 9600 · fr</text>
+
+                <rect x="665" y="142" width="235" height="46" rx="6" fill="#fff1f2" stroke="#e11d48" stroke-width="1.4"/>
+                <text x="782" y="162" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9f1239">Door 1 2RD 雷达传感器</text>
+                <text x="782" y="178" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#be123c">/dev/ttyS3 · 19200 ⚠ · 2rd</text>
+
+                <rect x="665" y="200" width="235" height="46" rx="6" fill="#fff1f2" stroke="#e11d48" stroke-width="1.4"/>
+                <text x="782" y="220" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9f1239">Door 2 2RD 雷达传感器</text>
+                <text x="782" y="236" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#be123c">/dev/ttyS4 · 38400 ⚠ · 2rd</text>
+
+                <rect x="665" y="258" width="235" height="46" rx="6" fill="#eef7f3" stroke="#1b664f" stroke-width="1.4"/>
+                <text x="782" y="278" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b664f">TD 门控主控/通道板</text>
+                <text x="782" y="294" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#1b664f">/dev/ttyS2 · 9600 · 0x7E..7A</text>
+
+                <text x="782" y="328" text-anchor="middle" font-size="10.5" font-family="Consolas" fill="#64748b">/dev/ttyS1 空闲（未配置占用）</text>
+
+                <!-- 连线 -->
+                <line x1="230" y1="70" x2="323" y2="110" stroke="#2b7a62" stroke-width="2" marker-end="url(#arr)"/>
+                <text x="275" y="81" text-anchor="middle" font-size="10" font-family="Consolas" fill="#1b664f">:18002</text>
+
+                <line x1="230" y1="156" x2="323" y2="145" stroke="#2b7a62" stroke-width="2" marker-end="url(#arr)"/>
+                <line x1="323" y1="184" x2="230" y2="180" stroke="#dc2626" stroke-width="1.7" stroke-dasharray="4 3" marker-end="url(#arrWarn)"/>
+                <text x="276" y="198" text-anchor="middle" font-size="9.5" font-family="Consolas" fill="#dc2626">:17002 拒连</text>
+
+                <line x1="230" y1="262" x2="323" y2="262" stroke="#64748b" stroke-width="1.6" stroke-dasharray="3 3" marker-end="url(#arr)"/>
+
+                <line x1="580" y1="100" x2="663" y2="49" stroke="#d97706" stroke-width="1.5" marker-end="url(#arr)"/>
+                <line x1="580" y1="115" x2="663" y2="107" stroke="#d97706" stroke-width="1.5" marker-end="url(#arr)"/>
+                <line x1="580" y1="145" x2="663" y2="165" stroke="#e11d48" stroke-width="1.5" marker-end="url(#arr)"/>
+                <line x1="580" y1="168" x2="663" y2="223" stroke="#e11d48" stroke-width="1.5" marker-end="url(#arr)"/>
+                <line x1="580" y1="190" x2="663" y2="281" stroke="#1b664f" stroke-width="1.8" marker-end="url(#arr)"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2><span>6 路板载 UART 串口详细映射</span><span class="badge b-amber">S3/S4 波特率不对称</span></h2>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>设备路径</th><th>平台地址</th><th>实际 stty / 配置波特率</th><th>对应门 &amp; 协议</th><th>关键事件 ID / 锁文件</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">/dev/ttyS0</td><td class="mono">fdd50000.serial</td><td class="mono">9600</td><td>Door 2 · <code>fr</code>（232转韦根）</td><td class="mono">/tmp/LCK..ttyS0</td></tr>
+                <tr><td class="mono">/dev/ttyS1</td><td class="mono">fe650000.serial</td><td class="mono">9600</td><td>空闲未启用</td><td class="mono">无锁</td></tr>
+                <tr><td class="mono">/dev/ttyS2</td><td class="mono">fe660000.serial</td><td class="mono">9600</td><td><code>td_device</code> · <code>td</code>（门控板）</td><td class="mono">STX <code>0x7E</code> / ETX <code>0x7A</code> · LCK</td></tr>
+                <tr><td class="mono">/dev/ttyS3</td><td class="mono">fe670000.serial</td><td class="mono" style="color:var(--rose);font-weight:700">19200 ⚠</td><td>Door 1 · <code>2rd</code> 传感器</td><td class="mono">verify: 8102/8103/9101/9202 · left:8102 · right:8101/8100</td></tr>
+                <tr><td class="mono">/dev/ttyS4</td><td class="mono">fe680000.serial</td><td class="mono" style="color:var(--rose);font-weight:700">38400 ⚠</td><td>Door 2 · <code>2rd</code> 传感器</td><td class="mono">verify: 8100/8101/9101/9202 · left:8102 · right:8101</td></tr>
+                <tr><td class="mono">/dev/ttyS5</td><td class="mono">fe690000.serial</td><td class="mono">9600</td><td>Door 1 · <code>fr</code>（232转韦根）</td><td class="mono">/tmp/LCK..ttyS5</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="card">
+            <h2><span>监听端口与当前活跃连接</span><span class="badge b-blue">ss / tcp6 核对</span></h2>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>协议 / 端口</th><th>监听地址</th><th>归属模块 / 用途</th><th>活跃连接快照</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">TCP 18002</td><td class="mono">:::18002</td><td><code>GateAgent</code> · 上位机控制 JSON（eGate 协议）</td><td class="mono">2 条 ESTABLISHED：<br><code>192.168.1.100:60387</code>、<code>192.168.1.250:52436</code></td></tr>
+                <tr><td class="mono">TCP 16002</td><td class="mono">:::16002</td><td><code>GateAgent</code> · 2D 雷达传感器端口</td><td class="mono">LISTEN（16001 3D 雷达已禁用）</td></tr>
+                <tr><td class="mono">TCP 8080</td><td class="mono">:::8080</td><td><code>manage_service</code> · GateAgent Web 配置后台</td><td class="mono">LISTEN（<code>/login.html</code>）</td></tr>
+                <tr><td class="mono">TCP 22</td><td class="mono">0.0.0.0:22 / :::22</td><td><code>dropbear</code> · SSH 远程终端</td><td class="mono">多个调试会话在线（含 MobaXterm）</td></tr>
+                <tr><td class="mono">TCP 5555</td><td class="mono">0.0.0.0:5555</td><td><code>adbd</code> · Android Debug Bridge 网络调试</td><td><span class="badge b-amber">全网暴露</span></td></tr>
+                <tr><td class="mono">TCP/UDP 53 · 67/68</td><td class="mono">10.201.126.1</td><td><code>dnsmasq</code>（配了 <code>server=/google/8.8.8.8</code>）</td><td class="mono">LISTEN</td></tr>
+                <tr><td class="mono">UDP 123 / 319 / 320</td><td class="mono">全接口</td><td><code>ntpd</code> 与 <code>ptp4l / phc2sys</code> IEEE 1588 对时</td><td class="mono">hardware timestamp on eth0</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+        </section>
+
+        <!-- ==================== 02 配置与版本 ==================== -->
+        <section class="view" id="view-config">
+          <div class="card card-hero">
+            <h2><span>GateAgent 版本归档时间轴（/userdata/app/gateagent）</span><span class="badge b-green">共 12 个 tar</span></h2>
+            <p>当前正在运行的二进制 <code>GateAgent</code> 修改时间为 <code>Dec 10 15:50</code>（1.4MB），对应最新归档 <code>GateAgent.1210.r3.tar</code>；此前 <code>1126.r2</code> 正好接近 12-08 日志中提到的 <code>1127</code> 阶段节点。</p>
+            <div class="timeline">
+              <span class="tl-chip">0814.r1</span><span class="tl-chip">0816.r1</span><span class="tl-chip">0817.r1</span>
+              <span class="tl-chip">0826.r1</span><span class="tl-chip">0901.r1</span><span class="tl-chip">0901.r2</span>
+              <span class="tl-chip">0901.r3</span><span class="tl-chip">0920.r1</span><span class="tl-chip">1009.r1</span>
+              <span class="tl-chip">1102.r2</span><span class="tl-chip">1126.r2</span><span class="tl-chip latest">1210.r3 ★ 当前</span>
+            </div>
+            <h3>其他关键目录与资产</h3>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>路径</th><th>内容说明</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">/userdata/app/gateagent/sounds/</td><td>内置 9 个 MP3 告警音：<code>climbing</code>、<code>intrusion</code>、<code>loitering</code>、<code>pre-breakin</code>、<code>pre-reverse0</code>、<code>pre_reverse</code>、<code>pre_tailgating</code>、<code>reverse</code>、<code>tailgating</code></td></tr>
+                <tr><td class="mono">/userdata/app/gateagent/static/</td><td>管理后台前端（<code>index.html</code> 59KB、<code>login.html</code>、<code>jquery-4.0.0.min.js</code>）</td></tr>
+                <tr><td class="mono">/userdata/app/gateagent/manage_service*</td><td>当前 28MB（Dec 13），保留 <code>v4.zip</code> / <code>v5.zip</code></td></tr>
+                <tr><td class="mono">/userdata/app/serialmonitor{,2}/</td><td>独立串口监控调试工具（<code>serial_monitor</code> + <code>config.ini</code>）</td></tr>
+                <tr><td class="mono">/userdata/app/gateagent/backup/</td><td>2026-06-15 的 4 份历史 <code>config_*.json</code> 与 2 份 <code>interfaces_*</code></td></tr>
+                <tr><td class="mono">/userdata/app/env/</td><td><code>qtenv.5.12.tar</code>、<code>libicu.tar</code>、<code>setup-env.sh</code></td></tr>
+                <tr><td class="mono">/setup.tar</td><td>根目录遗留部署归档（<code>179 MB</code>，2026-04-21）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="card">
+            <h2><span>生效中的核心配置（/userdata/app/gateagent/config/config.json）</span><span class="badge b-blue">4.8KB · Dec 12</span></h2>
+            <p>注意：<code>protocols.json_protocol.max_message_size = 4096</code>，直接印证了之前分析外设大图 <code>Base64</code> 超出 4KB 会触发 TCP 半包的风险！</p>
+            <div class="code-wrap">
+              <div class="code-head"><span>config.json（已脱敏核验）</span><button type="button" class="copy-btn" data-copy-target="cfgJsonPre">复制 JSON</button></div>
+              <pre id="cfgJsonPre">{
+    "business": {
+        "default_pass_model": 1,
+        "door_count": 2,
+        "doors": [
+            {
+                "auto_open_direction": 1,
+                "auto_open_event_ids": [
+                    8100
+                ],
+                "door_id": 1,
+                "exit_zone_event_ids": [
+                    8100
+                ],
+                "pass_model": 1
+            },
+            {
+                "auto_open_direction": 1,
+                "auto_open_event_ids": [
+                    8103
+                ],
+                "door_id": 2,
+                "exit_zone_event_ids": [
+                    8103
+                ],
+                "pass_model": 2
+            }
+        ],
+        "enter_led": 7,
+        "event_notification": true,
+        "exit_led": 1,
+        "pass_direction": 2,
+        "pass_model": {
+            "enter_door": 1,
+            "enter_mode": 2,
+            "fr_door": 2,
+            "fr_mode": 1
+        }
+    },
+    "modules": {
+        "ipc": {
+            "auto_reconnect_interval": 60,
+            "description": "IPC服务器",
+            "enable": true,
+            "server": [
+                {
+                    "ip": "192.168.1.100",
+                    "name": "IPC1",
+                    "port": 17002
+                }
+            ]
+        },
+        "logging": {
+            "daily_rotation": true,
+            "enabled": true,
+            "log_level": "INFO"
+        },
+        "serial_comm": {
+            "enabled": true,
+            "fr_device": [
+                {
+                    "baud_rate": 9600,
+                    "description": "人脸识别终点( 232转韦根 )",
+                    "door_id": 1,
+                    "enabled": true,
+                    "port": "/dev/ttyS5",
+                    "protocol": "fr"
+                },
+                {
+                    "baud_rate": 9600,
+                    "description": "人脸识别终点( 232转韦根 )",
+                    "door_id": 2,
+                    "enabled": true,
+                    "port": "/dev/ttyS0",
+                    "protocol": "fr"
+                }
+            ],
+            "rd2_device": [
+                {
+                    "baud_rate": 38400,
+                    "door_id": 2,
+                    "enabled": true,
+                    "left_direct_safe_event": [
+                        8102
+                    ],
+                    "port": "/dev/ttyS4",
+                    "protocol": "2rd",
+                    "reverse_count": false,
+                    "right_direct_safe_event": [
+                        8101
+                    ],
+                    "verify_event_id": [
+                        8100,
+                        8101,
+                        9101,
+                        9202
+                    ]
+                },
+                {
+                    "baud_rate": 19200,
+                    "door_id": 1,
+                    "enabled": true,
+                    "left_direct_safe_event": [
+                        8102
+                    ],
+                    "port": "/dev/ttyS3",
+                    "protocol": "2rd",
+                    "reverse_count": false,
+                    "right_direct_safe_event": [
+                        8101,
+                        8100
+                    ],
+                    "verify_event_id": [
+                        8102,
+                        8103,
+                        9101,
+                        9202
+                    ]
+                }
+            ],
+            "td_device": {
+                "baud_rate": 9600,
+                "enabled": true,
+                "port": "/dev/ttyS2",
+                "protocol": "td"
+            }
+        },
+        "tcp_server": {
+            "2d_lidar": {
+                "description": "2D雷达传感器TCP端口",
+                "enable": true,
+                "port": 16002
+            },
+            "3d_lidar": {
+                "description": "3D雷达传感器端口",
+                "enable": false,
+                "port": 16001
+            },
+            "control": {
+                "description": "上位机通讯端口",
+                "enable": true,
+                "port": 18002
+            }
+        }
+    },
+    "protocols": {
+        "2rd_protocol": {
+            "crc": "0xB800",
+            "etx": "0x0D0A",
+            "stx": "0x3A",
+            "timeout": 3000
+        },
+        "3rd_protocol": {
+            "check": "0xAABB",
+            "etx": "0x7F",
+            "stx": "0x7AA0",
+            "timeout": 2000
+        },
+        "json_protocol": {
+            "encoding": "utf-8",
+            "max_message_size": 4096,
+            "timeout": 5000
+        },
+        "td_protocol": {
+            "etx": "0x7A",
+            "stx": "0x7E",
+            "timeout": 3000
+        }
+    }
+}</pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2><span>自启机制与守护配置（zstart.sh / monitor.ini）</span></h2>
+            <div class="grid-2">
+              <div class="code-wrap">
+                <div class="code-head"><span>/etc/profile.d/zstart.sh</span><button type="button" class="copy-btn" data-copy-target="zstartPre">复制</button></div>
+                <pre id="zstartPre">export LD_LIBRARY_PATH=/opt/usr/lib:$LD_LIBRARY_PATH
+PROCESS_NAME="GateAgent"
+if pgrep -f "$PROCESS_NAME" > /dev/null; then
+  echo "... 正在运行。"
+else
+  cd /userdata/app/gateagent
+  ./GateAgent &
+  ./manage_service &
+fi</pre>
+              </div>
+              <div class="code-wrap">
+                <div class="code-head"><span>/userdata/app/gateagent/monitor.ini（当前未运行）</span><button type="button" class="copy-btn" data-copy-target="monPre">复制</button></div>
+                <pre id="monPre">[general]
+check_interval = 5
+log_file = monitor.log
+log_level = info
+
+[process:gateagent]
+name = GateAgent
+command = /userdata/app/gateagent/GateAgent
+restart_time = 19:37
+restart_signal = SIGTERM</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 03 日志与通信帧 ==================== -->
+        <section class="view" id="view-logs">
+          <div class="card card-hero">
+            <h2><span>今日日志统计（GateAgent_2026-12-14.log）</span><span class="badge b-amber">截至 13:40 · 4.5MB</span></h2>
+            <div class="kpi-grid">
+              <div class="kpi"><div class="kpi-l">今日总行数</div><div class="kpi-v">42,402</div><div class="kpi-s">日志目录总计 69 MB (30天)</div></div>
+              <div class="kpi"><div class="kpi-l">WARN / ERROR 命中</div><div class="kpi-v" style="color:var(--rose)">4,677</div><div class="kpi-s">多为 17002 拒连与 0x30/0x14</div></div>
+              <div class="kpi"><div class="kpi-l">非心跳/非重连行</div><div class="kpi-v">40,995</div><div class="kpi-s">含大量 [DEBUG] 业务与 TD 帧</div></div>
+              <div class="kpi"><div class="kpi-l">历史最大单日</div><div class="kpi-v">18 MB</div><div class="kpi-s">2026-11-10（常规 1.5MB/天）</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2><span>实抓真实通信帧（eGate JSON + TD 串口十六进制帧）</span><span class="badge b-green">2026-12-14 实录</span></h2>
+            <h3>1. 上位机心跳 JSON（每 30 秒一次 · 注意 billno 为 UTC 时间）</h3>
+            <div class="code-wrap">
+              <div class="code-head"><span>13:40:54 本地日志 → billno 却是 05:40:54（慢 8 小时）</span></div>
+              <pre>[2026-12-14 13:40:54.760] [DEBUG] BusinessFlowController: Upper data received:
+{"cmd":"HEART_BEAT","billno":"2026121405405476195","target":33,"source":1,"msg":"Heartbeat","data":{}}
+→ 发自 ::ffff:192.168.1.250:52436，源地址 source=1 (IPC)，目标 target=33 (EV/MQ)</pre>
+            </div>
+
+            <h3>2. 今日 12:00:33 Door 2 真实通行与 TD 串口帧（/dev/ttyS2 · 9600）</h3>
+            <div class="code-wrap">
+              <div class="code-head"><span>TwoRdPassageLogic → DoorControlManager → TdCommModule → UpperComputer</span></div>
+              <pre>[12:00:33.218] TwoRdPassageLogic: Presence event changed. DoorID: 2, EventID: 8102, Status: 0
+[12:00:33.238] TdCommModule: sendData        7E 05 21 01 40 62 00 02 7A   (对应 OPEN_DOOR)
+[12:00:33.278] TdCommModule: read new Td     7E 05 01 21 40 62 00 02 7A   (回包广播给 2 个 CP 客户端)
+[12:00:33.539] TdCommModule: sendData        7E 04 21 01 30 14 04 7A      (对应 QUERY_DOOR_STATUS)
+[12:00:33.570] TdCommModule: read new Td     7E 07 01 21 30 14 00 00 04 00 7A
+[12:00:33.571] [WARNING] tdToJsonResponse: Unhandled TD response - CMD= 0x30 , PARAM= 0x14
+[12:00:34.003] TwoRdPassageLogic: Reverse passage resolved for fr_door 2, requesting clear exit zone.</pre>
+            </div>
+            <div class="callout callout-info">
+              <strong>学到什么？</strong> 在板上 <code>GateAgent</code> 内部，<strong>上行/下行 TCP JSON</strong>（<code>source:1 ↔ target:33</code>）与<strong>底层串口 TD 协议</strong>（<code>0x7E ... 0x7A</code>、<code>2rd</code> <code>0x3A ... 0x0D0A</code>）正是通过 <code>BusinessFlowController</code> 完成双向翻译的，和我们刚做的 232/485 3D 实验室完全对上了！
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 04 排雷与运维 ==================== -->
+        <section class="view" id="view-risks">
+          <div class="card card-hero">
+            <h2><span>实扫发现的 6 项隐患与排雷点</span><span class="badge b-rose">基于实机证据</span></h2>
+
+            <div class="risk-item high">
+              <div class="risk-head"><strong>1. 主动重连 <code>192.168.1.100:17002</code> 持续拒连刷屏</strong><span class="badge b-rose">高噪日志</span></div>
+              <p><code>config.json</code> 中 <code>modules.ipc.server</code> 指向 <code>192.168.1.100:17002</code>（间隔 60s），而日志全天每分钟报 <code>Socket error: Connection refused</code>；同时 <code>.100</code> 却作为客户端连着本机的 <code>18002</code>，说明对端未起 <code>17002</code> 服务端或配置冗余。</p>
+            </div>
+
+            <div class="risk-item high">
+              <div class="risk-head"><strong>2. 双门 2RD 串口波特率不对称（S3=19200 vs S4=38400）</strong><span class="badge b-rose">接线易坑</span></div>
+              <p><code>Door 1 (/dev/ttyS3)</code> 配置与实际 <code>stty</code> 均为 <code>19200</code>，<code>Door 2 (/dev/ttyS4)</code> 均为 <code>38400</code>。后续更换或对调雷达/传感器时若未同步修改波特率，将直接收不到有效帧。</p>
+            </div>
+
+            <div class="risk-item">
+              <div class="risk-head"><strong>3. <code>log_level: "INFO"</code> 配置与实际 <code>[DEBUG]</code> 输出不一致</strong><span class="badge b-amber">磁盘增长</span></div>
+              <p>日志内持续高频打印 <code>[DEBUG]</code>（包括每 30s 心跳与 TD 十六进制收发），11-10 单日曾涨至 <code>18MB</code>，今日半天已达 <code>4.5MB</code>；若现场排查需确认程序是否硬编码了 DEBUG 级别。</p>
+            </div>
+
+            <div class="risk-item">
+              <div class="risk-head"><strong>4. <code>eth0</code> 双网段共存且存在 <code>RX dropped: 14,483</code></strong><span class="badge b-amber">网络核查</span></div>
+              <p><code>eth0</code> 同时挂 <code>192.168.1.170</code>（静态）和 <code>192.168.10.86</code>（DHCP 默认路由走 <code>192.168.10.1</code>），存在多网段广播/丢包背景，建议排查交换机端口或广播风暴。</p>
+            </div>
+
+            <div class="risk-item">
+              <div class="risk-head"><strong>5. 自启挂载非标 &amp; 安全面偏宽 &amp; 未处理 TD 响应</strong><span class="badge b-amber">运维建议</span></div>
+              <p><code>zstart.sh</code> 放在 <code>/etc/profile.d/</code>（每次登录交互 Shell 会触发检查，且含未定义变量 <code>$COMMAND_TO_RUN</code>）；<code>adbd 5555</code> 对全网段开放；<code>tdToJsonResponse</code> 对 <code>CMD=0x30 PARAM=0x14</code> 报 <code>Unhandled TD response</code>；根目录留有 <code>179MB /setup.tar</code>。</p>
+            </div>
+
+            <div class="risk-item">
+              <div class="risk-head"><strong>6. 时间基准差异（CST 本地时间 vs UTC billno）</strong><span class="badge b-blue">对账提示</span></div>
+              <p>日志行头显示 <code>CST (+08:00)</code>，但 <code>/etc/timezone</code> 为 <code>Etc/UTC</code> 且心跳 <code>billno</code> 使用 UTC 时间戳（慢 8 小时），跨系统对账单号时务必换算。</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2><span>常用只读诊断命令速查（可一键复制）</span><span class="badge b-green">安全只读</span></h2>
+            <div class="code-wrap">
+              <div class="code-head"><span>实时盯今日 GateAgent 业务日志（过滤掉心跳与 17002 重连）</span><button type="button" class="copy-btn" data-copy="tail -f /userdata/app/gateagent/logs/GateAgent_$(date +%F).log | grep -viE 'HEART_BEAT|Attempting reconnect|Connection refused'">复制</button></div>
+              <pre>tail -f /userdata/app/gateagent/logs/GateAgent_$(date +%F).log | grep -viE 'HEART_BEAT|Attempting reconnect|Connection refused'</pre>
+            </div>
+            <div class="code-wrap">
+              <div class="code-head"><span>检查核心进程、串口波特率与监听端口</span><button type="button" class="copy-btn" data-copy="ps -ef | grep -E 'GateAgent|manage_service'; netstat -tuln | grep -E '18002|16002|8080'; for d in /dev/ttyS0 /dev/ttyS2 /dev/ttyS3 /dev/ttyS4 /dev/ttyS5; do echo -n &quot;$d: &quot;; stty -F $d speed; done">复制</button></div>
+              <pre>ps -ef | grep -E 'GateAgent|manage_service'
+netstat -tuln | grep -E '18002|16002|8080'
+for d in /dev/ttyS0 /dev/ttyS2 /dev/ttyS3 /dev/ttyS4 /dev/ttyS5; do echo -n "$d: "; stty -F $d speed; done</pre>
+            </div>
+            <div class="code-wrap">
+              <div class="code-head"><span>抓取 18002 端口 TCP 报文（设备已内置 tcpdump 4.9.2）</span><button type="button" class="copy-btn" data-copy="tcpdump -i eth0 -A -n 'tcp port 18002' -c 20">复制</button></div>
+              <pre>tcpdump -i eth0 -A -n 'tcp port 18002' -c 20</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 05 目录树与文件说明 ==================== -->
+        <section class="view" id="view-docs">
+          <div class="doc-layout">
+            <div class="doc-tree-panel">
+              <div class="doc-tree-head">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800">
+                  <span>RK3566 关键目录树</span>
+                  <span class="badge b-green" id="docCountBadge">0 项</span>
+                </div>
+                <div class="doc-tree-filter-row">
+                  <input type="text" id="docTreeSearch" class="doc-tree-search" placeholder="筛选文件名 / 用途..." />
+                  <button type="button" class="btn" id="docExpandAllBtn" style="height:29px;padding:0 8px;font-size:11px">折叠</button>
+                </div>
+              </div>
+              <div class="doc-tree-scroll" id="docTreeContainer"></div>
+            </div>
+
+            <div class="doc-detail-panel" id="docDetailPane"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="./js/notes-nav.js"></script>
+  <script src="./js/rk3566_1086.js"></script>
+</body>
+</html>

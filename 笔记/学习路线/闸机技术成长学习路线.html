@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英琥闸机技术成长路线 · 零基础十章六件套</title>
+  <link rel="stylesheet" href="../css/learning_roadmap.css" />
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">跳到正文</a>
+
+  <header class="topbar">
+    <div class="top-left">
+      <button type="button" class="btn menu-btn" id="menuBtn">☰ 目录</button>
+      <div class="brand">
+        <span>技术成长路线</span>
+        <span class="brand-tag">零基础 10 章</span>
+      </div>
+      <div class="view-picker" aria-label="章节切换">
+        <button type="button" class="btn nav-step" id="prevViewBtn" title="上一页" aria-label="上一页">‹</button>
+        <select class="view-select" id="viewSelect" aria-label="选择章节"></select>
+        <button type="button" class="btn nav-step" id="nextViewBtn" title="下一页" aria-label="下一页">›</button>
+      </div>
+    </div>
+    <div class="top-right">
+      <button type="button" class="btn" id="themeBtn">🌙 暗色</button>
+      <button type="button" class="btn" onclick="window.print()">🖨 打印</button>
+      <button type="button" class="btn btn-danger" id="resetBtn">重置打卡</button>
+    </div>
+  </header>
+
+  <div class="mask" id="navMask"></div>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="章节大纲与关联笔记">
+      <div class="progress-mini">
+        <div class="progress-mini-head"><span>总学习进度（本地保存）</span><span id="sideProgText" class="mono">0%</span></div>
+        <div class="progress-track"><div class="progress-fill" id="sideProgBar"></div></div>
+      </div>
+      <div class="sidebar-scroll" id="outlineNav"></div>
+      <div class="sidebar-hub" data-nav-hub="roadmap" data-nav-style="badges" data-nav-base="../" data-nav-title="关联离线技术笔记"></div>
+    </aside>
+
+    <main class="main" id="mainContent">
+      <div class="wrap" id="viewRoot"></div>
+    </main>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="图片放大预览">
+    <button type="button" class="lightbox-close" id="lightboxClose">关闭 (Esc)</button>
+    <img id="lightboxImg" src="" alt="" />
+    <div class="lightbox-cap" id="lightboxCap"></div>
+  </div>
+
+  <script src="../js/notes-nav.js"></script>
+  <script src="../js/learning_roadmap.js"></script>
+</body>
+</html>

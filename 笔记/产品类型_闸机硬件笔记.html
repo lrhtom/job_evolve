@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>产品类型、硬件与双门原型测试笔记 · Evolve &amp; RWS</title>
+  <link rel="stylesheet" href="./css/products_hardware.css" />
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div>
+        <div class="brand-title"><span>产品类型与硬件</span><span class="brand-badge">4 款已录</span></div>
+        <div class="brand-sub">Evolve · RWS 原型 84 用例</div>
+      </div>
+      <button type="button" class="sidebar-collapse-btn" id="sidebarInnerCloseBtn" title="收起/展开侧边栏">◀</button>
+    </div>
+    <div class="sidebar-scroll" id="sidebarTree"></div>
+    <div class="sidebar-hub" data-nav-hub="products" data-nav-style="tags" data-nav-base="./" data-nav-title="关联技术笔记库入口"></div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobileMenuBtn">☰ 收起目录</button>
+        <nav class="view-tabs" id="viewTabs">
+          <button class="view-tab active" data-view="overview">00 选型总览</button>
+          <button class="view-tab" data-view="ft120n">01 FT120-N</button>
+          <button class="view-tab" data-view="ft120nd">02 FT120-ND</button>
+          <button class="view-tab" data-view="pg500">03 PG500-128</button>
+          <button class="view-tab" data-view="mantrap">04 RWS 双门原型</button>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <select class="note-switcher" id="noteSwitcherSelect" data-nav-switcher="products" data-nav-base="./" aria-label="切换技术笔记" title="在多份关联技术笔记之间一键切换"></select>
+        <div class="search-wrap">
+          <input type="text" id="globalSearch" class="search-input" placeholder="高亮参数（如 RS485 / 900mm / 1127）..." />
+          <button class="search-clear" id="searchClear" title="清空">×</button>
+        </div>
+        <button class="btn-icon" id="themeToggle">🌙 主题</button>
+        <button class="btn-icon" onclick="window.print()">🖨 打印</button>
+      </div>
+    </header>
+
+    <main class="content-wrap">
+      <section class="view-panel active" id="view-overview"></section>
+      <section class="view-panel" id="view-ft120n"></section>
+      <section class="view-panel" id="view-ft120nd"></section>
+      <section class="view-panel" id="view-pg500"></section>
+      <section class="view-panel" id="view-mantrap"></section>
+    </main>
+  </div>
+</div>
+
+<div class="lightbox" id="imgLightbox" onclick="if(event.target===this) closeLightbox()">
+  <div class="lightbox-inner">
+    <img id="lightboxImg" src="" alt="" />
+    <div class="lightbox-foot">
+      <span id="lightboxCap"></span>
+      <button type="button" class="btn-icon" onclick="closeLightbox()">✕ 关闭大图</button>
+    </div>
+  </div>
+</div>
+
+<div class="glossary-fab" id="glossaryFab" role="button" tabindex="0">
+  <span>📖</span><span>名词字典</span><span class="glossary-fab-badge" id="glossaryCountBadge">0</span>
+</div>
+<aside class="glossary-drawer" id="glossaryDrawer">
+  <div class="glossary-drawer-head">
+    <div>
+      <div style="font-weight:800;font-size:14.5px">闸机硬件与参数名词字典</div>
+      <div style="font-size:11px;color:var(--text-muted)">悬停正文虚线术语可即时查看释义</div>
+    </div>
+    <button type="button" class="btn-icon" id="glossaryCloseBtn">✕ 关闭</button>
+  </div>
+  <div class="glossary-drawer-controls">
+    <input type="text" class="glossary-search" id="glossarySearchInput" placeholder="搜索术语（如 MCBF / Four TTL / Dry contact / 1127）..." />
+    <div class="glossary-cats" id="glossaryCatBar"></div>
+  </div>
+  <div class="glossary-list" id="glossaryList"></div>
+</aside>
+<div class="term-tooltip" id="termTooltip" role="tooltip"></div>
+
+<script src="./js/notes-nav.js"></script>
+  <script src="./js/products_hardware.js"></script>
+</body>
+</html>

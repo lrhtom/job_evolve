@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通信总线（RS-232 / RS-485 / CAN / TCP/IP）与摆闸通讯协议 v1.2 笔记</title>
+  <link rel="stylesheet" href="./css/buses_swing_protocol.css" />
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">跳到正文</a>
+
+  <header class="topbar">
+    <div class="top-left">
+      <button type="button" class="btn menu-btn" id="menuBtn">☰ 目录</button>
+      <div class="brand">
+        <span>通信与摆闸协议</span>
+        <span class="brand-tag">v1.2 · 0x21</span>
+      </div>
+      <nav class="tabs" id="tabBar" aria-label="主视图切换">
+        <button type="button" class="tab-btn active" data-view="overview">00 总览与分层</button>
+        <button type="button" class="tab-btn" data-view="buses">01 四大通信方式</button>
+        <button type="button" class="tab-btn" data-view="frame">02 帧格式与规则</button>
+        <button type="button" class="tab-btn" data-view="commands">03 全量指令字典</button>
+        <button type="button" class="tab-btn" data-view="lab">04 组包与解析器</button>
+        <button type="button" class="tab-btn" data-view="field">05 实机对照与排雷</button>
+      </nav>
+    </div>
+    <div class="top-right">
+      <div class="search-wrap">
+        <input type="text" id="searchInput" class="search-input" placeholder="全局高亮 (BCC / 0x62 / 485 / CAN)..." aria-label="全局关键词搜索" />
+        <button type="button" id="searchClr" class="search-clr" title="清空">×</button>
+      </div>
+      <button type="button" class="btn" id="themeBtn">🌙 暗色</button>
+      <button type="button" class="btn" onclick="window.print()">🖨 打印</button>
+    </div>
+  </header>
+
+  <div class="mask" id="navMask"></div>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="侧栏大纲与关联笔记">
+      <div class="sidebar-scroll" id="outlineNav"></div>
+      <div class="sidebar-hub" data-nav-hub="buses" data-nav-style="badges" data-nav-base="./" data-nav-title="关联离线技术笔记"></div>
+    </aside>
+
+    <main class="main" id="mainContent">
+      <div class="wrap">
+        <div class="search-status" id="searchStatus"></div>
+
+        <!-- ==================== 00 总览与分层 ==================== -->
+        <section class="view active" id="view-overview">
+          <div class="card card-hero" id="ov-hero">
+            <div class="eyebrow">OFFLINE SPEC · 摆闸通讯协议 v1.2 (2018-08-01) · RS-232 / RS-485 / CAN / TCP/IP</div>
+            <h1>底层通信方式与摆闸通讯协议全景笔记</h1>
+            <p>把<strong>“修的路”</strong>（<code>RS-232</code>、<code>RS-485</code>、<code>CAN</code>、<code>TCP/IP</code> 四种底层通道）和<strong>“说的话”</strong>（爱森斯《摆闸通讯协议》v1.2 全 23 页：<code>7E ... 7A</code> 二进制帧、46 条指令、12 个返回码）合并在一份零依赖离线笔记中，并对照当前现场 <code>RK3566</code> 三板实况标注差异与避坑点。</p>
+            <div class="kpi-grid">
+              <div class="kpi"><div class="kpi-l">底层通道（3.1.2）</div><div class="kpi-v">4 种</div><div class="kpi-s">232 / 485 / CAN / TCP/IP</div></div>
+              <div class="kpi"><div class="kpi-l">摆闸设备 ID / 串口</div><div class="kpi-v">0x21</div><div class="kpi-s">默认 9600 bps · 8N1</div></div>
+              <div class="kpi"><div class="kpi-l">指令全量收录</div><div class="kpi-v">46 条</div><div class="kpi-s">读16 · 设15 · 控8 · 查7</div></div>
+              <div class="kpi"><div class="kpi-l">返回码定义</div><div class="kpi-v">12 项</div><div class="kpi-s">公共 9 项 · 模块特有 3 项</div></div>
+              <div class="kpi"><div class="kpi-l">实机扩展指令</div><div class="kpi-v">0x62 / 0x65</div><div class="kpi-s">日志已验证 · 不在 2018 PDF</div></div>
+            </div>
+          </div>
+
+          <div class="card" id="ov-layers">
+            <h2><span>一句话关系：分层架构与现场实机链路</span><span class="badge b-green">原生 SVG</span></h2>
+            <p>同一套应用层协议可以承载在不同物理/网络介质上；反过来，同一条 <code>TCP/IP</code> 链路也可以跑 JSON 或二进制帧。看清我们项目里的两层协议边界，就不会把 <code>MY_IPC</code> 的 <code>18002</code> JSON 协议和摆闸主板的 <code>7E ... 7A</code> 串口帧搞混。</p>
+            <div class="svg-box">
+              <svg viewBox="0 0 940 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="通信分层与现场设备链路图">
+                <defs>
+                  <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0,1 L9,5 L0,9 z" fill="#1b664f"/>
+                  </marker>
+                  <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0,1 L9,5 L0,9 z" fill="#1d4ed8"/>
+                  </marker>
+                  <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0,1 L9,5 L0,9 z" fill="#b45309"/>
+                  </marker>
+                </defs>
+                <!-- 左侧：抽象分层 -->
+                <rect x="14" y="14" width="320" height="290" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+                <text x="174" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">抽象分层：说的话 vs 修的路</text>
+
+                <rect x="34" y="54" width="280" height="62" rx="6" fill="#eef7f3" stroke="#2b7a62" stroke-width="1.5"/>
+                <text x="174" y="76" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1b664f">应用层（“说的话” · 协议语义）</text>
+                <text x="174" y="94" text-anchor="middle" font-size="11" font-family="Consolas,monospace" fill="#334155">摆闸协议: 7E DataLen Data BCC 7A</text>
+                <text x="174" y="109" text-anchor="middle" font-size="10.5" fill="#64748b">或上位机协议: eGate JSON (OPEN_DOOR)</text>
+
+                <line x1="174" y1="116" x2="174" y2="140" stroke="#1b664f" stroke-width="1.8" marker-end="url(#arrG)"/>
+                <text x="184" y="132" font-size="10" fill="#64748b">字节流承载</text>
+
+                <rect x="34" y="142" width="280" height="142" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+                <text x="174" y="162" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">底层通道（“修的路” · 3.1.2 通讯模式）</text>
+                <rect x="48" y="174" width="120" height="44" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+                <text x="108" y="193" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d4ed8">1: RS-232</text>
+                <text x="108" y="209" text-anchor="middle" font-size="9.8" fill="#475569">点对点 · 9600 8N1</text>
+
+                <rect x="180" y="174" width="120" height="44" rx="5" fill="#fffbeb" stroke="#fcd34d"/>
+                <text x="240" y="193" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b45309">2: RS-485</text>
+                <text x="240" y="209" text-anchor="middle" font-size="9.8" fill="#475569">A/B 差分 · 多机总线</text>
+
+                <rect x="48" y="226" width="120" height="44" rx="5" fill="#f5f3ff" stroke="#c4b5fd"/>
+                <text x="108" y="245" text-anchor="middle" font-size="11.5" font-weight="700" fill="#6d28d9">3: CAN</text>
+                <text x="108" y="261" text-anchor="middle" font-size="9.8" fill="#475569">多主仲裁 · 短帧≤8B</text>
+
+                <rect x="180" y="226" width="120" height="44" rx="5" fill="#eef7f3" stroke="#6ee7b7"/>
+                <text x="240" y="245" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b664f">4: TCP/IP</text>
+                <text x="240" y="261" text-anchor="middle" font-size="9.8" fill="#475569">网线/Wi-Fi · IP:Port</text>
+
+                <!-- 右侧：现场实机拓扑 -->
+                <rect x="358" y="14" width="568" height="290" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+                <text x="642" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">当前现场三板拓扑与协议落点（2026-12-14 实测）</text>
+
+                <!-- 上位机 -->
+                <rect x="378" y="60" width="160" height="58" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+                <text x="458" y="81" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1d4ed8">MY_IPC / IPCDemo</text>
+                <text x="458" y="97" text-anchor="middle" font-size="10" font-family="Consolas,monospace" fill="#475569">192.168.10.115</text>
+                <text x="458" y="111" text-anchor="middle" font-size="9.8" fill="#64748b">手机/PC 浏览器操作</text>
+
+                <rect x="378" y="138" width="160" height="58" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+                <text x="458" y="159" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1d4ed8">ControlPanel 控制台</text>
+                <text x="458" y="175" text-anchor="middle" font-size="10" font-family="Consolas,monospace" fill="#475569">10.85 / 1.250 :8080</text>
+                <text x="458" y="189" text-anchor="middle" font-size="9.8" fill="#64748b">SQLite 登记 4 台闸机</text>
+
+                <!-- GateAgent -->
+                <rect x="596" y="78" width="144" height="100" rx="7" fill="#eef7f3" stroke="#1b664f" stroke-width="2"/>
+                <text x="668" y="102" text-anchor="middle" font-size="12" font-weight="800" fill="#1b664f">GateAgent (CH-1)</text>
+                <text x="668" y="119" text-anchor="middle" font-size="10" font-family="Consolas,monospace" fill="#334155">10.86 / 1.170</text>
+                <text x="668" y="136" text-anchor="middle" font-size="10" font-family="Consolas,monospace" fill="#1b664f">TCP :18002 控制口</text>
+                <text x="668" y="151" text-anchor="middle" font-size="10" font-family="Consolas,monospace" fill="#475569">TCP :16002 2D 雷达</text>
+                <text x="668" y="167" text-anchor="middle" font-size="9.8" fill="#64748b">/dev/ttyS2 → 门控板</text>
+
+                <!-- TD 门控板 -->
+                <rect x="802" y="92" width="110" height="72" rx="6" fill="#fffbeb" stroke="#b45309" stroke-width="1.6"/>
+                <text x="857" y="117" text-anchor="middle" font-size="11.5" font-weight="800" fill="#b45309">TD 门控板</text>
+                <text x="857" y="134" text-anchor="middle" font-size="10" font-family="Consolas,monospace" fill="#334155">ID: 0x21</text>
+                <text x="857" y="150" text-anchor="middle" font-size="9.8" fill="#64748b">电机/红外/蜂鸣</text>
+
+                <!-- 连线 -->
+                <line x1="538" y1="89" x2="594" y2="112" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrB)"/>
+                <line x1="538" y1="167" x2="594" y2="146" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrB)"/>
+                <text x="566" y="91" text-anchor="middle" font-size="9" fill="#1d4ed8">TCP JSON</text>
+                <text x="566" y="172" text-anchor="middle" font-size="9" fill="#1d4ed8">18002</text>
+
+                <line x1="740" y1="128" x2="800" y2="128" stroke="#b45309" stroke-width="1.8" marker-end="url(#arrA)"/>
+                <text x="770" y="118" text-anchor="middle" font-size="8.8" font-weight="700" fill="#b45309">9600 8N1</text>
+                <text x="770" y="143" text-anchor="middle" font-size="8.8" fill="#b45309">7E..7A</text>
+
+                <!-- 独立 3DGateDoor -->
+                <rect x="378" y="220" width="160" height="62" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/>
+                <text x="458" y="242" text-anchor="middle" font-size="11.2" font-weight="800" fill="#6d28d9">3D 雷达传感器</text>
+                <text x="458" y="259" text-anchor="middle" font-size="10" font-family="Consolas,monospace" fill="#475569">192.168.10.221</text>
+                <text x="458" y="273" text-anchor="middle" font-size="9.6" fill="#64748b">TCP 主动上报 JSON</text>
+
+                <rect x="596" y="220" width="144" height="62" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+                <text x="668" y="242" text-anchor="middle" font-size="11.2" font-weight="800" fill="#6d28d9">3DGateDoor 板</text>
+                <text x="668" y="259" text-anchor="middle" font-size="9.8" font-family="Consolas,monospace" fill="#475569">10.94 / 10.11 :17001</text>
+                <text x="668" y="273" text-anchor="middle" font-size="9.6" fill="#64748b">/dev/ttyS3 → 0x65 IO</text>
+
+                <rect x="802" y="220" width="110" height="62" rx="6" fill="#fffbeb" stroke="#b45309" stroke-width="1.4"/>
+                <text x="857" y="244" text-anchor="middle" font-size="11" font-weight="800" fill="#b45309">IO / 报警输出</text>
+                <text x="857" y="261" text-anchor="middle" font-size="9.6" font-family="Consolas,monospace" fill="#475569">Param=0x65</text>
+
+                <line x1="538" y1="251" x2="594" y2="251" stroke="#6d28d9" stroke-width="1.6" marker-end="url(#arrB)"/>
+                <text x="566" y="243" text-anchor="middle" font-size="8.8" fill="#6d28d9">TCP 单连</text>
+                <line x1="740" y1="251" x2="800" y2="251" stroke="#b45309" stroke-width="1.8" marker-end="url(#arrA)"/>
+                <text x="770" y="243" text-anchor="middle" font-size="8.8" fill="#b45309">7E..7A</text>
+              </svg>
+              <div class="svg-caption">图 1：抽象分层模型（左）与现场 3 块 RK356X 板卡实际链路（右）。注意 <code>10.94:17001</code> 是单雷达接收口，绝不可当成闸机控制口连接。</div>
+            </div>
+          </div>
+
+          <div class="grid-2" id="ov-pdf-diff">
+            <div class="card">
+              <h2><span>资料库两份协议 PDF 区别</span><span class="badge b-blue">别搞混</span></h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>文档</th><th>层级与载体</th><th>格式</th><th>谁发给谁</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>摆闸通讯协议 v1.2</strong><br><span class="mono">2018-08-01 · 23 页</span></td><td>下位机串口<br><code>/dev/ttyS2</code> / <code>S3</code></td><td>HEX 二进制<br><code>7E ... BCC ... 7A</code></td><td><code>GateAgent</code> / <code>3DGateDoor</code> ↔ TD 门控板</td></tr>
+                    <tr><td><strong>eGate Peripheral TCP v1.2</strong></td><td>上位机网络<br><code>TCP :18002</code></td><td>UTF-8 JSON<br><code>OPEN_DOOR</code> 等</td><td><code>MY_IPC</code> / <code>IPCDemo</code> / <code>ControlPanel</code> ↔ <code>GateAgent</code></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <h2><span>快速上手阅读路线</span><span class="badge b-green">3 分钟</span></h2>
+              <ol>
+                <li>先看 <strong><code>01 四大通信方式</code></strong>：分清 <code>RS-232</code>、<code>RS-485</code>、<code>CAN</code>、<code>TCP/IP</code> 的电气、拓扑和适用边界。</li>
+                <li>再看 <strong><code>02 帧格式与规则</code></strong>：掌握 <code>STX / DataLen / Data / BCC / ETX</code> 与 <code>0x21</code> 地址拆解。</li>
+                <li>需要查某条命令时打开 <strong><code>03 全量指令字典</code></strong>：搜索后点 <code>填入组包器 ↗</code>，直接跳 <strong><code>04</code></strong> 拿算好 BCC 的真帧。</li>
+                <li>实机联调前必读 <strong><code>05 实机对照与排雷</code></strong>：避开视角反写、<code>DataLen</code> 笔误和 <code>0x62 / 0x65</code> 扩展指令。</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 01 四大通信方式 ==================== -->
+        <section class="view" id="view-buses">
+          <div class="card card-hero" id="bus-compare">
+            <div class="eyebrow">LAYER 1–4 · PROTOCOL 3.1.2 (1=RS232 / 2=RS485 / 3=CAN / 4=TCP/IP)</div>
+            <h1>RS-232 / RS-485 / CAN / TCP/IP 横向全景对比</h1>
+            <p>PDF 第 7 页「<code>3.1.2 读取通讯模式</code>」明确允许同一套摆闸协议跑在这 4 种底层方式上。真正决定接线、布线距离、能否挂多台以及软件要不要拆包/重连的，就是下面这张表。</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>对比维度</th>
+                    <th><code>1</code> RS-232</th>
+                    <th><code>2</code> RS-485</th>
+                    <th><code>3</code> CAN</th>
+                    <th><code>4</code> TCP/IP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>本质定位</strong></td><td>单端异步串口（物理层）</td><td>差分异步总线（物理层）</td><td>差分现场总线（物理+链路层）</td><td>以太网/Wi-Fi 协议栈（网络+传输层）</td></tr>
+                  <tr><td><strong>信号线缆</strong></td><td><code>TX</code> / <code>RX</code> / <code>GND</code>（最少 3 线）</td><td><code>A(+)</code> / <code>B(-)</code> 双绞线（共地更稳）</td><td><code>CAN_H</code> / <code>CAN_L</code> 双绞线</td><td>网线 RJ45（或 Wi-Fi 无线）</td></tr>
+                  <tr><td><strong>电平与逻辑</strong></td><td>单端负逻辑：<code>-3~-15V</code>=<code>1</code>，<code>+3~+15V</code>=<code>0</code></td><td>差分：<code>A-B ≥ +200mV</code>=<code>1</code>，<code>≤ -200mV</code>=<code>0</code></td><td>差分：显性 <code>0</code>（压差~2V），隐性 <code>1</code>（~0V）</td><td>网线差分/物理编码 + 字节流套接字</td></tr>
+                  <tr><td><strong>双工方式</strong></td><td>全双工（同时收发）</td><td>半双工（轮流收发，防撞车）</td><td>多主广播 + 硬件非破坏仲裁</td><td>全双工（并发收发）</td></tr>
+                  <tr><td><strong>拓扑与节点数</strong></td><td><strong>点对点（1 对 1）</strong></td><td>手拉手总线（典型 32 节点，高阻可达 256）</td><td>手拉手总线（典型 110 节点）</td><td>星型/交换机（海量节点）</td></tr>
+                  <tr><td><strong>典型距离 / 速率</strong></td><td>≤ 15 米 · 9600~115200 bps</td><td>最远 ~1200 米 · 9600~10 Mbps</td><td>40m@1Mbps / 1km@50kbps</td><td>网线 100m/跳 · 100M~10Gbps</td></tr>
+                  <tr><td><strong>抗干扰能力</strong></td><td>弱（共模噪声直接叠加）</td><td>强（差分抵消共模噪声）</td><td>极强（差分 + 硬件 CRC/重传）</td><td>强（物理层 CRC + TCP 重传）</td></tr>
+                  <tr><td><strong>终端电阻</strong></td><td>无需</td><td>首尾各接 <code>120Ω</code></td><td>首尾各接 <code>120Ω</code></td><td>无需（网口内置隔离变压器）</td></tr>
+                  <tr><td><strong>单帧长度限制</strong></td><td>无硬限制（流式字节）</td><td>无硬限制（流式字节）</td><td><strong>经典 CAN 仅 8 字节/帧</strong></td><td>无硬限制（但会<strong>粘包/拆包</strong>）</td></tr>
+                  <tr><td><strong>软件编程接口</strong></td><td><code>COMx</code> / <code>/dev/ttySx</code></td><td><code>COMx</code> / <code>/dev/ttySx</code>（同串口 API）</td><td>SocketCAN / CAN 卡 SDK</td><td>TCP Socket（<code>ip:port</code>）</td></tr>
+                  <tr><td><strong>摆闸协议适配</strong></td><td>近距单板直连首选</td><td>多台并排闸机靠 <code>DestAddr</code> 点名</td><td><strong><code>3.4.4</code> 过长不可用</strong>（PDF p.21）</td><td>上位机远程控制主通道</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="bus-diagrams">
+            <h2><span>四种通道接线与信号特征（原生 SVG 示意）</span><span class="badge b-blue">原理直观</span></h2>
+            <div class="grid-4">
+              <!-- RS-232 -->
+              <div class="card" id="bus-232">
+                <h3><code>1</code> RS-232：点对点单端电平</h3>
+                <div class="svg-box compact">
+                  <svg viewBox="0 0 380 146" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RS-232 接线图">
+                    <rect x="10" y="20" width="96" height="106" rx="6" fill="#eff6ff" stroke="#2563eb"/>
+                    <text x="58" y="42" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1d4ed8">主控板</text>
+                    <text x="58" y="62" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">TX</text>
+                    <text x="58" y="88" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">RX</text>
+                    <text x="58" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">GND</text>
+                    <rect x="274" y="20" width="96" height="106" rx="6" fill="#eef7f3" stroke="#2b7a62"/>
+                    <text x="322" y="42" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1b664f">门控板</text>
+                    <text x="322" y="62" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">RX</text>
+                    <text x="322" y="88" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">TX</text>
+                    <text x="322" y="114" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">GND</text>
+                    <path d="M106,58 L274,58" fill="none" stroke="#2563eb" stroke-width="2"/>
+                    <path d="M274,84 L106,84" fill="none" stroke="#1b664f" stroke-width="2"/>
+                    <path d="M106,110 L274,110" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="4 2"/>
+                    <text x="190" y="51" text-anchor="middle" font-size="9.5" fill="#1d4ed8">TX → RX（交叉接线）</text>
+                    <text x="190" y="77" text-anchor="middle" font-size="9.5" fill="#1b664f">TX → RX（全双工）</text>
+                    <text x="190" y="126" text-anchor="middle" font-size="9.5" fill="#64748b">参考地必须相连 · 负逻辑 ±3~15V</text>
+                  </svg>
+                </div>
+                <ul>
+                  <li><strong>核心特征</strong>：全双工、无总线仲裁，<code>TX</code> 必须接对端 <code>RX</code>。</li>
+                  <li><strong>项目落点</strong>：板内调试与 <code>FR</code> 转接（配置写 <code>232转韦根</code>）。</li>
+                  <li><strong>常见坑</strong>：直连不交叉没数据；用 3.3V TTL 直接捅 RS-232（±12V）会烧芯片，必须过 <code>MAX3232</code> 电平转换。</li>
+                </ul>
+              </div>
+
+              <!-- RS-485 -->
+              <div class="card" id="bus-485">
+                <h3><code>2</code> RS-485：半双工差分多机总线</h3>
+                <div class="svg-box compact">
+                  <svg viewBox="0 0 380 146" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RS-485 总线接线图">
+                    <line x1="28" y1="54" x2="352" y2="54" stroke="#d97706" stroke-width="2.4"/>
+                    <line x1="28" y1="68" x2="352" y2="68" stroke="#0284c7" stroke-width="2.4"/>
+                    <rect x="20" y="51" width="10" height="20" rx="2" fill="#be123c"/>
+                    <rect x="350" y="51" width="10" height="20" rx="2" fill="#be123c"/>
+                    <text x="25" y="42" text-anchor="middle" font-size="9" font-weight="700" fill="#be123c">120Ω</text>
+                    <text x="355" y="42" text-anchor="middle" font-size="9" font-weight="700" fill="#be123c">120Ω</text>
+                    <text x="190" y="44" text-anchor="middle" font-size="9.5" fill="#b45309">A(+) / B(-) 双绞线 · 差分抗干扰</text>
+                    <!-- 节点 -->
+                    <rect x="44" y="88" width="76" height="44" rx="5" fill="#eff6ff" stroke="#2563eb"/>
+                    <text x="82" y="108" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8">主站 0x01</text>
+                    <text x="82" y="122" text-anchor="middle" font-size="9" fill="#64748b">发问询</text>
+                    <line x1="72" y1="54" x2="72" y2="88" stroke="#d97706" stroke-width="1.5"/>
+                    <line x1="92" y1="68" x2="92" y2="88" stroke="#0284c7" stroke-width="1.5"/>
+
+                    <rect x="152" y="88" width="76" height="44" rx="5" fill="#fffbeb" stroke="#b45309"/>
+                    <text x="190" y="108" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">闸机 0x21</text>
+                    <text x="190" y="122" text-anchor="middle" font-size="9" fill="#64748b">命中回复</text>
+                    <line x1="180" y1="54" x2="180" y2="88" stroke="#d97706" stroke-width="1.5"/>
+                    <line x1="200" y1="68" x2="200" y2="88" stroke="#0284c7" stroke-width="1.5"/>
+
+                    <rect x="260" y="88" width="76" height="44" rx="5" fill="#fffbeb" stroke="#b45309"/>
+                    <text x="298" y="108" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">闸机 0x22</text>
+                    <text x="298" y="122" text-anchor="middle" font-size="9" fill="#64748b">静默监听</text>
+                    <line x1="288" y1="54" x2="288" y2="88" stroke="#d97706" stroke-width="1.5"/>
+                    <line x1="308" y1="68" x2="308" y2="88" stroke="#0284c7" stroke-width="1.5"/>
+                  </svg>
+                </div>
+                <ul>
+                  <li><strong>核心特征</strong>：手拉手挂多台，<code>DestAddr</code> 在这里真正负责点名；半双工必须<strong>一问一答</strong>。</li>
+                  <li><strong>软件层面</strong>：USB-485 仍映射为 <code>COMx</code> / <code>/dev/ttyUSBx</code>，发相同 <code>9600 8N1</code> HEX 帧。</li>
+                  <li><strong>常见坑</strong>：<code>A/B</code> 接反收乱码；禁星型分叉；长线漏接两端 <code>120Ω</code> 产生反射；两个从机地址设重会撞车。</li>
+                </ul>
+              </div>
+
+              <!-- CAN -->
+              <div class="card" id="bus-can">
+                <h3><code>3</code> CAN：高可靠多主差分总线</h3>
+                <div class="svg-box compact">
+                  <svg viewBox="0 0 380 146" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CAN 帧与总线图">
+                    <rect x="14" y="20" width="352" height="40" rx="5" fill="#f5f3ff" stroke="#7c3aed"/>
+                    <text x="190" y="36" text-anchor="middle" font-size="9.5" font-weight="700" fill="#6d28d9">经典 CAN 数据帧结构（Data 最多仅 8 字节）</text>
+                    <rect x="22" y="42" width="44" height="14" rx="2" fill="#ddd6fe"/><text x="44" y="52" text-anchor="middle" font-size="8.2" fill="#4c1d95">SOF</text>
+                    <rect x="69" y="42" width="66" height="14" rx="2" fill="#c4b5fd"/><text x="102" y="52" text-anchor="middle" font-size="8.2" fill="#4c1d95">仲裁 ID</text>
+                    <rect x="138" y="42" width="42" height="14" rx="2" fill="#ddd6fe"/><text x="159" y="52" text-anchor="middle" font-size="8.2" fill="#4c1d95">DLC</text>
+                    <rect x="183" y="42" width="90" height="14" rx="2" fill="#fef3c7" stroke="#d97706"/><text x="228" y="52" text-anchor="middle" font-size="8.2" font-weight="700" fill="#92400e">DATA (0~8B)</text>
+                    <rect x="276" y="42" width="46" height="14" rx="2" fill="#ddd6fe"/><text x="299" y="52" text-anchor="middle" font-size="8.2" fill="#4c1d95">CRC</text>
+                    <rect x="325" y="42" width="33" height="14" rx="2" fill="#ddd6fe"/><text x="341" y="52" text-anchor="middle" font-size="8.2" fill="#4c1d95">ACK</text>
+
+                    <line x1="28" y1="88" x2="352" y2="88" stroke="#6d28d9" stroke-width="2.2"/>
+                    <line x1="28" y1="100" x2="352" y2="100" stroke="#9333ea" stroke-width="2.2"/>
+                    <rect x="20" y="84" width="10" height="20" rx="2" fill="#be123c"/>
+                    <rect x="350" y="84" width="10" height="20" rx="2" fill="#be123c"/>
+                    <text x="190" y="80" text-anchor="middle" font-size="9.2" fill="#6d28d9">CAN_H / CAN_L（无主从之分 · ID 小优先级高）</text>
+                    <text x="190" y="122" text-anchor="middle" font-size="9.8" fill="#be123c" font-weight="700">⚠ 摆闸 PDF p.21：3.4.4 回包 14B 过长，CAN 下不可用！</text>
+                    <text x="190" y="137" text-anchor="middle" font-size="9" fill="#64748b">硬件自带位填充、CRC 校验、ACK 确认、故障自动离线</text>
+                  </svg>
+                </div>
+                <ul>
+                  <li><strong>核心特征</strong>：谁都能发，冲突时靠<strong>ID 逐位仲裁</strong>（显性 <code>0</code> 胜出，不丢帧）。</li>
+                  <li><strong>与 485 最大区别</strong>：485 只是“电线标准”，可靠性靠软件写 <code>BCC</code>；CAN 芯片硬件直接做好了成帧、校验、仲裁、重传。</li>
+                  <li><strong>关键限制</strong>：经典 CAN 单帧最多 8B，若无分片协议（如 ISO-TP），超长报文无法传输。</li>
+                </ul>
+              </div>
+
+              <!-- TCP/IP -->
+              <div class="card" id="bus-tcp">
+                <h3><code>4</code> TCP/IP：以太网/Wi-Fi 字节流</h3>
+                <div class="svg-box compact">
+                  <svg viewBox="0 0 380 146" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TCP/IP 封包与粘包图">
+                    <rect x="14" y="18" width="352" height="44" rx="5" fill="#eef7f3" stroke="#2b7a62"/>
+                    <text x="190" y="34" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1b664f">以太网逐层封装（无需手动管电平/终端电阻）</text>
+                    <rect x="24" y="40" width="60" height="16" rx="2" fill="#cbd5e1"/><text x="54" y="51" text-anchor="middle" font-size="8.2" fill="#0f172a">ETH 头</text>
+                    <rect x="86" y="40" width="52" height="16" rx="2" fill="#bfdbfe"/><text x="112" y="51" text-anchor="middle" font-size="8.2" fill="#1e3a8a">IP 头</text>
+                    <rect x="140" y="40" width="56" height="16" rx="2" fill="#fde68a"/><text x="168" y="51" text-anchor="middle" font-size="8.2" fill="#92400e">TCP 头</text>
+                    <rect x="198" y="40" width="120" height="16" rx="2" fill="#a7f3d0"/><text x="258" y="51" text-anchor="middle" font-size="8.2" font-weight="700" fill="#065f46">7E..7A 或 JSON</text>
+                    <rect x="320" y="40" width="36" height="16" rx="2" fill="#cbd5e1"/><text x="338" y="51" text-anchor="middle" font-size="8.2" fill="#0f172a">FCS</text>
+
+                    <rect x="14" y="76" width="352" height="58" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+                    <text x="190" y="94" text-anchor="middle" font-size="9.8" font-weight="700" fill="#0f172a">TCP 是字节流（没有天然“包边界”）：必须自己分帧</text>
+                    <rect x="28" y="102" width="130" height="22" rx="3" fill="#eef7f3" stroke="#2b7a62"/><text x="93" y="116" text-anchor="middle" font-size="8.8" font-family="Consolas,monospace" fill="#1b664f">帧1: 7E 04 ... 7A</text>
+                    <rect x="158" y="102" width="110" height="22" rx="3" fill="#eff6ff" stroke="#2563eb"/><text x="213" y="116" text-anchor="middle" font-size="8.8" font-family="Consolas,monospace" fill="#1d4ed8">帧2 前半: 7E 06..</text>
+                    <text x="312" y="116" text-anchor="middle" font-size="9" fill="#be123c" font-weight="700">← 粘包 / 半包</text>
+                  </svg>
+                </div>
+                <ul>
+                  <li><strong>核心特征</strong>：靠 <code>IP:Port</code> 寻址，三次握手建连，TCP 保障顺序与重传，支持多客户端并发连入（如 <code>GateAgent :18002</code> 同时连着 <code>10.85</code> 和 <code>10.115</code>）。</li>
+                  <li><strong>项目落点</strong>：<code>MY_IPC</code>/<code>ControlPanel</code> → <code>18002</code>；<code>3D 雷达</code> → <code>17001</code>；<code>SSH</code> → <code>22</code>；管理页 → <code>8080</code>。</li>
+                  <li><strong>常见坑</strong>：必须靠 <code>STX/DataLen/ETX</code> 或长度头/换行拆包；必须做 <code>HEART_BEAT</code> 保活和断线重连（像 <code>10.86</code> 的 <code>17002</code> 拒连）。</li>
+                </ul>
+              </div>
+            </div>
+            <div class="callout info">
+              <strong>学习直觉：</strong>需要看 RS-232 / RS-485 立体接线和差分波形动画？点击左侧 <strong>「232/485 3D实验室」</strong> 打开 <a href="./单门闸机_192项3D拆解模型.html#rs3d">单门闸机_192项3D拆解模型.html#rs3d</a>。
+            </div>
+          </div>
+
+          <div class="card" id="bus-select">
+            <h2><span>工程选型一句话决策</span><span class="badge b-green">实战</span></h2>
+            <ul>
+              <li><strong>板内/机箱内 1 米直连单板</strong> → 选 <strong>RS-232</strong>（接线最少、全双工、无方向切换烦恼）。</li>
+              <li><strong>走廊/大厅并排 4~32 台闸机串联（几十米到几百米）</strong> → 选 <strong>RS-485</strong>（最省线、抗干扰、成本低）。</li>
+              <li><strong>电机/门翼/强干扰环境或需要多节点抢发告警</strong> → 选 <strong>CAN</strong>（硬件仲裁与重传，稳如工业汽车）。</li>
+              <li><strong>跨机房、对接云票务/控制台/Web 手机端</strong> → 选 <strong>TCP/IP</strong>（跨网段、高带宽、并发方便）。</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- ==================== 02 帧格式与规则 ==================== -->
+        <section class="view" id="view-frame">
+          <div class="card card-hero" id="fr-serial">
+            <div class="eyebrow">PDF CHAPTER 1–2 · PAGE 5–6 · DEVICE ID 0x21</div>
+            <h1>摆闸通讯协议数据包格式、地址与 BCC 规则</h1>
+            <p>串口默认参数（第 5 页 2.1）：波特率 <strong><code>9600 bps</code></strong>，数据格式 <strong><code>8N1</code></strong>（1 起始位、8 数据位、1 停止位、无校验位）。使用串口工具发送时必须切换到 <strong>HEX（十六进制）</strong> 模式，不要发 ASCII 文本。</p>
+            <div class="callout warn">
+              <strong>第一防踩坑：</strong>PDF 是站在<strong>“闸机主板”</strong>角度写的！每条命令表里的 <strong>「接收」= 上位机发给闸机</strong>；<strong>「发送」= 闸机返回应答给上位机</strong>。
+            </div>
+          </div>
+
+          <div class="card" id="fr-layout">
+            <h2><span>帧结构字节拆解（上位机发送 vs 闸机应答）</span><span class="badge b-green">原生 SVG</span></h2>
+            <div class="svg-box">
+              <svg viewBox="0 0 920 228" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="摆闸协议发送与返回帧格式">
+                <!-- 发送帧 -->
+                <text x="16" y="26" font-size="12" font-weight="800" fill="#1b664f">① 上位机 → 闸机（PDF 标为“接收”）</text>
+                <rect x="16" y="36" width="76" height="50" rx="5" fill="#eef7f3" stroke="#2b7a62" stroke-width="1.5"/>
+                <text x="54" y="57" text-anchor="middle" font-size="12" font-weight="800" font-family="Consolas,monospace" fill="#1b664f">STX</text>
+                <text x="54" y="75" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">0x7E (1B)</text>
+
+                <rect x="98" y="36" width="84" height="50" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+                <text x="140" y="57" text-anchor="middle" font-size="12" font-weight="800" font-family="Consolas,monospace" fill="#1d4ed8">DataLen</text>
+                <text x="140" y="75" text-anchor="middle" font-size="10.5" fill="#334155">Data 字节数</text>
+
+                <!-- Data 包围框 -->
+                <rect x="188" y="32" width="538" height="58" rx="6" fill="none" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="5 3"/>
+
+                <rect x="194" y="36" width="102" height="50" rx="5" fill="#f5f3ff" stroke="#7c3aed"/>
+                <text x="245" y="57" text-anchor="middle" font-size="11.5" font-weight="800" font-family="Consolas,monospace" fill="#6d28d9">DestAddr</text>
+                <text x="245" y="75" text-anchor="middle" font-size="10" fill="#475569">目的地址 1B</text>
+
+                <rect x="302" y="36" width="104" height="50" rx="5" fill="#f5f3ff" stroke="#7c3aed"/>
+                <text x="354" y="57" text-anchor="middle" font-size="11.5" font-weight="800" font-family="Consolas,monospace" fill="#6d28d9">SourceAddr</text>
+                <text x="354" y="75" text-anchor="middle" font-size="10" fill="#475569">源地址 1B</text>
+
+                <rect x="412" y="36" width="96" height="50" rx="5" fill="#fffbeb" stroke="#d97706"/>
+                <text x="460" y="57" text-anchor="middle" font-size="11.5" font-weight="800" font-family="Consolas,monospace" fill="#b45309">Command</text>
+                <text x="460" y="75" text-anchor="middle" font-size="10" fill="#475569">10/20/30/40</text>
+
+                <rect x="514" y="36" width="84" height="50" rx="5" fill="#fffbeb" stroke="#d97706"/>
+                <text x="556" y="57" text-anchor="middle" font-size="11.5" font-weight="800" font-family="Consolas,monospace" fill="#b45309">Param</text>
+                <text x="556" y="75" text-anchor="middle" font-size="10" fill="#475569">子参数 1B</text>
+
+                <rect x="604" y="36" width="116" height="50" rx="5" fill="#ffffff" stroke="#94a3b8"/>
+                <text x="662" y="57" text-anchor="middle" font-size="11.5" font-weight="800" font-family="Consolas,monospace" fill="#0f172a">[Data]</text>
+                <text x="662" y="75" text-anchor="middle" font-size="10" fill="#475569">可选 =Len-4</text>
+
+                <rect x="734" y="36" width="92" height="50" rx="5" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+                <text x="780" y="57" text-anchor="middle" font-size="12" font-weight="800" font-family="Consolas,monospace" fill="#be123c">BCC</text>
+                <text x="780" y="75" text-anchor="middle" font-size="10" fill="#be123c">仅 Data 异或</text>
+
+                <rect x="832" y="36" width="74" height="50" rx="5" fill="#eef7f3" stroke="#2b7a62" stroke-width="1.5"/>
+                <text x="869" y="57" text-anchor="middle" font-size="12" font-weight="800" font-family="Consolas,monospace" fill="#1b664f">ETX</text>
+                <text x="869" y="75" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">0x7A (1B)</text>
+
+                <text x="457" y="106" text-anchor="middle" font-size="10.5" font-weight="700" fill="#be123c">← 虚线框内即为 Data[0..DataLen-1]：只有这些字节参与 BCC 异或和校验 →</text>
+
+                <!-- 返回帧 -->
+                <text x="16" y="138" font-size="12" font-weight="800" fill="#1d4ed8">② 闸机 → 上位机应答（PDF 标为“发送”）</text>
+                <rect x="16" y="148" width="76" height="50" rx="5" fill="#eef7f3" stroke="#2b7a62" stroke-width="1.5"/>
+                <text x="54" y="169" text-anchor="middle" font-size="12" font-weight="800" font-family="Consolas,monospace" fill="#1b664f">STX</text>
+                <text x="54" y="187" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">0x7E</text>
+
+                <rect x="98" y="148" width="84" height="50" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+                <text x="140" y="169" text-anchor="middle" font-size="12" font-weight="800" font-family="Consolas,monospace" fill="#1d4ed8">DataLen</text>
+                <text x="140" y="187" text-anchor="middle" font-size="10" fill="#334155">含 Result 1B</text>
+
+                <rect x="188" y="144" width="538" height="58" rx="6" fill="none" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="5 3"/>
+
+                <rect x="194" y="148" width="86" height="50" rx="5" fill="#f5f3ff" stroke="#7c3aed"/>
+                <text x="237" y="169" text-anchor="middle" font-size="10.8" font-weight="800" font-family="Consolas,monospace" fill="#6d28d9">DestAddr</text>
+                <text x="237" y="187" text-anchor="middle" font-size="9.6" fill="#475569">原源地址</text>
+
+                <rect x="286" y="148" width="90" height="50" rx="5" fill="#f5f3ff" stroke="#7c3aed"/>
+                <text x="331" y="169" text-anchor="middle" font-size="10.8" font-weight="800" font-family="Consolas,monospace" fill="#6d28d9">SourceAddr</text>
+                <text x="331" y="187" text-anchor="middle" font-size="9.6" fill="#475569">原目的地址</text>
+
+                <rect x="382" y="148" width="76" height="50" rx="5" fill="#fffbeb" stroke="#d97706"/>
+                <text x="420" y="169" text-anchor="middle" font-size="10.8" font-weight="800" font-family="Consolas,monospace" fill="#b45309">Cmd</text>
+                <text x="420" y="187" text-anchor="middle" font-size="9.6" fill="#475569">回显</text>
+
+                <rect x="464" y="148" width="66" height="50" rx="5" fill="#fffbeb" stroke="#d97706"/>
+                <text x="497" y="169" text-anchor="middle" font-size="10.8" font-weight="800" font-family="Consolas,monospace" fill="#b45309">Param</text>
+                <text x="497" y="187" text-anchor="middle" font-size="9.6" fill="#475569">回显</text>
+
+                <rect x="536" y="148" width="82" height="50" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+                <text x="577" y="169" text-anchor="middle" font-size="11" font-weight="800" font-family="Consolas,monospace" fill="#0369a1">Result</text>
+                <text x="577" y="187" text-anchor="middle" font-size="9.6" fill="#0369a1">00=成功</text>
+
+                <rect x="624" y="148" width="96" height="50" rx="5" fill="#ffffff" stroke="#94a3b8"/>
+                <text x="672" y="169" text-anchor="middle" font-size="10.8" font-weight="800" font-family="Consolas,monospace" fill="#0f172a">[Data]</text>
+                <text x="672" y="187" text-anchor="middle" font-size="9.6" fill="#be123c" font-weight="700">=Len-5*</text>
+
+                <rect x="734" y="148" width="92" height="50" rx="5" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+                <text x="780" y="169" text-anchor="middle" font-size="12" font-weight="800" font-family="Consolas,monospace" fill="#be123c">BCC</text>
+                <text x="780" y="187" text-anchor="middle" font-size="10" fill="#be123c">仅 Data 异或</text>
+
+                <rect x="832" y="148" width="74" height="50" rx="5" fill="#eef7f3" stroke="#2b7a62" stroke-width="1.5"/>
+                <text x="869" y="169" text-anchor="middle" font-size="12" font-weight="800" font-family="Consolas,monospace" fill="#1b664f">ETX</text>
+                <text x="869" y="187" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#334155">0x7A</text>
+
+                <text x="457" y="218" text-anchor="middle" font-size="10" fill="#64748b">*注：PDF 第 6 页表 2 笔误写成 N(DataLen-4)，实际包含 Result 1 字节，应为 DataLen - 5。</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="grid-2" id="fr-addr-cmd">
+            <div class="card">
+              <h2><span>地址字节规则（PDF 2.3.3）</span><span class="badge b-violet">1 Byte</span></h2>
+              <p>高 4 位存<strong>模块编号</strong>（如摆闸为 <code>0x2</code>），低 4 位存<strong>设备地址</strong>（<code>1~14</code>，<code>0xFF</code> 为广播）。最大 16 个地址。</p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Bit7</th><th>Bit6</th><th>Bit5</th><th>Bit4</th><th>Bit3</th><th>Bit2</th><th>Bit1</th><th>Bit0</th></tr></thead>
+                  <tbody>
+                    <tr><td colspan="4" style="background:var(--violet-soft);text-align:center;font-weight:700;">高 4 位：模块编号</td><td colspan="4" style="background:var(--accent-soft);text-align:center;font-weight:700;">低 4 位：地址</td></tr>
+                    <tr><td style="text-align:center">0</td><td style="text-align:center">0</td><td style="text-align:center">1</td><td style="text-align:center">0</td><td style="text-align:center">0</td><td style="text-align:center">0</td><td style="text-align:center">0</td><td style="text-align:center">1</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="mono">实机示例：<code>0x21</code> = 高4位 <code>0010</code>(模块2) + 低4位 <code>0001</code>(地址1)；上位机 <code>SourceAddr</code> 常用 <code>0x01</code>。</p>
+            </div>
+            <div class="card">
+              <h2><span>命令字节规则（PDF 2.3.4）</span><span class="badge b-amber">1 Byte</span></h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Command</th><th>Bit7</th><th>Bit6~Bit4</th><th>Bit3~Bit0</th><th>用途</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>0x10</code></td><td><code>0</code> 命令</td><td><code>001</code></td><td>保留 <code>0000</code></td><td>设置参数（3.2，15 条）</td></tr>
+                    <tr><td><code>0x20</code></td><td><code>0</code> 命令</td><td><code>010</code></td><td>保留 <code>0000</code></td><td>读取参数（3.1，16 条）</td></tr>
+                    <tr><td><code>0x30</code></td><td><code>0</code> 命令</td><td><code>011</code></td><td>保留 <code>0000</code></td><td>读取状态（3.4，7 条）</td></tr>
+                    <tr><td><code>0x40</code></td><td><code>0</code> 命令</td><td><code>100</code></td><td>保留 <code>0000</code></td><td>执行动作（3.3，8 条）</td></tr>
+                    <tr><td><code>0x90</code></td><td><code>1</code> 消息</td><td><code>001</code></td><td>保留 <code>0000</code></td><td>消息反馈（PDF 未展开子表）</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="fr-bcc">
+            <h2><span>BCC 手算示例与 Python 组包/串口发送代码</span><span class="badge b-rose">已验算</span></h2>
+            <p>以实机日志里高频出现的<strong>查询状态（3.4.5）</strong>为例：<code>Data = [0x21, 0x01, 0x30, 0x14]</code>（共 4 字节，<code>DataLen = 0x04</code>）。</p>
+            <p class="mono"><code>BCC = 0x21 ^ 0x01 ^ 0x30 ^ 0x14</code> → <code>0x20 ^ 0x30 = 0x10</code> → <code>0x10 ^ 0x14 = 0x04</code> → 整帧：<code>7E 04 21 01 30 14 04 7A</code></p>
+            <div class="code-wrap">
+              <div class="code-head"><span>Python 组包 + BCC 校验 + 串口发送示例（依赖 pyserial）</span><button type="button" class="copy-btn" data-copy-target="pySampleCode">复制代码</button></div>
+              <pre id="pySampleCode">import serial  # pip install pyserial
+
+def build_frame(dest: int, src: int, cmd: int, param: int, payload: bytes = b"") -> bytes:
+    data = bytes([dest, src, cmd, param]) + payload
+    bcc = 0
+    for b in data:
+        bcc ^= b
+    return bytes([0x7E, len(data)]) + data + bytes([bcc, 0x7A])
+
+# 示例 1：查询状态 (3.4.5) -> 7E 04 21 01 30 14 04 7A
+query_status = build_frame(0x21, 0x01, 0x30, 0x14)
+print("QUERY:", query_status.hex(" ").upper())
+
+# 示例 2：A 向放行 1 次 (3.3.3, 序号每次递增防 0x07 重复) -> 7E 06 21 01 40 11 01 01 71 7A
+open_a = build_frame(0x21, 0x01, 0x40, 0x11, bytes([0x01, 0x01]))
+print("OPEN_A:", open_a.hex(" ").upper())
+
+# 实发到串口（Windows 填 'COM3'，RK3566 填 '/dev/ttyS2'；调试前先停掉占用该串口的 GateAgent）
+# with serial.Serial("COM3", baudrate=9600, bytesize=8, parity="N", stopbits=1, timeout=1.0) as ser:
+#     ser.write(query_status)
+#     resp = ser.read(64)
+#     print("RESP:", resp.hex(" ").upper())</pre>
+            </div>
+            <div class="callout">
+              <strong>防重放序号（PDF p.6 / 3.3.3 / 3.3.4 / 3.3.6）：</strong>关键控制指令的 <code>Data[0]</code> 是 1 字节控制序号，如果两次连发相同序号，门控板会拒执行并返回 <code>0x07 指令序号重复</code>。
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 03 全量指令字典 ==================== -->
+        <section class="view" id="view-commands">
+          <div class="card card-hero" id="cmd-filter-card">
+            <div class="eyebrow">PDF CHAPTER 3–4 · COMPLETE DICTIONARY · ZERO OMISSIONS</div>
+            <h1>全量指令字典（46 条）与返回码表（12 项）</h1>
+            <p>完整收录 PDF 全部章节，带红色 <span class="mark-star">※</span> 表示原文标题带红星（文档未附说明，通常为可选或硬件差异项）。点击任意行右侧 <code>填入组包器 ↗</code>，会自动跳转到 <strong><code>04</code></strong> 填好参数并计算 <code>BCC</code>。</p>
+            <div class="filter-bar">
+              <button type="button" class="chip active" data-cat="all">全部 (46)</button>
+              <button type="button" class="chip" data-cat="read">3.1 读取参数 (16)</button>
+              <button type="button" class="chip" data-cat="set">3.2 设置参数 (15)</button>
+              <button type="button" class="chip" data-cat="ctrl">3.3 执行动作 (8)</button>
+              <button type="button" class="chip" data-cat="query">3.4 状态查询 (7)</button>
+              <button type="button" class="chip" data-cat="ext">实机扩展 (2)</button>
+              <input type="text" id="cmdSearch" class="cmd-search" placeholder="筛选：Param(0x14/0x62)、名称(报警/零位/放行)、※ ..." />
+            </div>
+            <div class="table-wrap">
+              <table id="cmdTable">
+                <thead>
+                  <tr>
+                    <th>章节</th>
+                    <th>名称</th>
+                    <th>Cmd</th>
+                    <th>Param</th>
+                    <th>发/回 Len</th>
+                    <th>数据定义与备注</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="cmdTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="cmd-status-bits">
+            <h2><span><code>3.4.5 查询状态</code>（<code>0x30 / 0x14</code>）Data[0..1] 位域拆解图</span><span class="badge b-blue">原生 SVG</span></h2>
+            <div class="svg-box">
+              <svg viewBox="0 0 920 184" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="3.4.5 查询状态位域图">
+                <!-- Data[0] -->
+                <text x="14" y="24" font-size="12" font-weight="800" fill="#1b664f">Data[0]（门状态与总报警）</text>
+                <g font-family="Consolas,monospace" font-size="10.5">
+                  <rect x="14" y="34" width="110" height="44" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="69" y="52" text-anchor="middle" fill="#94a3b8">bit7</text><text x="69" y="68" text-anchor="middle" fill="#94a3b8">预留</text>
+                  <rect x="126" y="34" width="110" height="44" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="181" y="52" text-anchor="middle" fill="#94a3b8">bit6</text><text x="181" y="68" text-anchor="middle" fill="#94a3b8">预留</text>
+                  <rect x="238" y="34" width="110" height="44" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="293" y="52" text-anchor="middle" fill="#94a3b8">bit5</text><text x="293" y="68" text-anchor="middle" fill="#94a3b8">预留</text>
+                  <rect x="350" y="34" width="110" height="44" rx="4" fill="#fff1f2" stroke="#e11d48"/><text x="405" y="52" text-anchor="middle" font-weight="700" fill="#be123c">bit4: 报警</text><text x="405" y="68" text-anchor="middle" fill="#9f1239">0无 · 1有</text>
+                  <rect x="462" y="34" width="222" height="44" rx="4" fill="#f1f5f9" stroke="#86efac" stroke-dasharray="3 2"/><text x="573" y="52" text-anchor="middle" fill="#64748b">bit3 ~ bit2</text><text x="573" y="68" text-anchor="middle" fill="#94a3b8">（原文绿色空行）</text>
+                  <rect x="686" y="34" width="220" height="44" rx="4" fill="#eef7f3" stroke="#2b7a62"/><text x="796" y="52" text-anchor="middle" font-weight="700" fill="#1b664f">bit1 ~ bit0: 门状态</text><text x="796" y="68" text-anchor="middle" fill="#166534">0停 1:A开 2:B开 3:C开</text>
+                </g>
+
+                <!-- Data[1] -->
+                <text x="14" y="106" font-size="12" font-weight="800" fill="#1d4ed8">Data[1]（通道状态与异常告警位）</text>
+                <g font-family="Consolas,monospace" font-size="10.5">
+                  <rect x="14" y="116" width="110" height="50" rx="4" fill="#fff1f2" stroke="#e11d48"/><text x="69" y="135" text-anchor="middle" font-weight="700" fill="#be123c">bit7: 尾随</text><text x="69" y="153" text-anchor="middle" fill="#9f1239">尾随报警</text>
+                  <rect x="126" y="116" width="110" height="50" rx="4" fill="#fffbeb" stroke="#d97706"/><text x="181" y="135" text-anchor="middle" font-weight="700" fill="#b45309">bit6: 出口闯闸</text><text x="181" y="153" text-anchor="middle" fill="#92400e">1=触发</text>
+                  <rect x="238" y="116" width="110" height="50" rx="4" fill="#fffbeb" stroke="#d97706"/><text x="293" y="135" text-anchor="middle" font-weight="700" fill="#b45309">bit5: 入口闯闸</text><text x="293" y="153" text-anchor="middle" fill="#92400e">1=触发</text>
+                  <rect x="350" y="116" width="110" height="50" rx="4" fill="#f1f5f9" stroke="#86efac" stroke-dasharray="3 2"/><text x="405" y="135" text-anchor="middle" fill="#64748b">bit4</text><text x="405" y="153" text-anchor="middle" fill="#94a3b8">（原文空）</text>
+                  <rect x="462" y="116" width="444" height="50" rx="4" fill="#eff6ff" stroke="#2563eb"/><text x="684" y="135" text-anchor="middle" font-weight="700" fill="#1d4ed8">bit3 ~ bit0: 通道状态</text><text x="684" y="153" text-anchor="middle" fill="#1e3a8a">0:就绪 · 1:通行中 · 3:调零中 · 4:初始化中 · 7:消防</text>
+                </g>
+              </svg>
+            </div>
+            <h3><code>3.4.6 查询机芯状态※</code>（<code>0x30 / 0x16</code>）单字节故障位掩码（<code>Data[0..3]</code> 每机芯 1 字节）</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>掩码</th><th>0x01</th><th>0x02</th><th>0x04</th><th>0x08</th><th>0x10</th><th>0x20</th><th>0x40</th><th>0x80</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>含义</strong></td><td>电机或编码器不动</td><td>初始化角度错误</td><td>初始化零位错误</td><td>初始化超时（速度过慢）</td><td><em>原文留空</em></td><td>开门超时</td><td>开门阻挡</td><td>恶意推门</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="cmd-retcodes">
+            <h2><span>返回码定义（PDF 第 23 页：4.1 公共 + 4.2 本模块特有）</span><span class="badge b-violet">12 项</span></h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>代码</th><th>分类</th><th>定义（原文）</th><th>常见触发原因</th></tr></thead>
+                <tbody id="retTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 04 组包与解析器 ==================== -->
+        <section class="view" id="view-lab">
+          <div class="card card-hero" id="lab-intro">
+            <div class="eyebrow">OFFLINE INTERACTIVE LAB · PURE LOCAL JS · ZERO NETWORK</div>
+            <h1>摆闸协议实时组包器 &amp; HEX 帧解析器</h1>
+            <p>所有计算都在你本地浏览器内执行（不会发任何网络/串口请求），放心拿来验证 <code>BCC</code>、查错帧、或从 <code>03</code> 字典点击「填入组包器」一键生成可复制到串口助手的 HEX 字符串。</p>
+          </div>
+
+          <div class="grid-2">
+            <!-- 组包器 -->
+            <div class="card" id="lab-builder">
+              <h2><span>① 交互式 HEX 组包器</span><span class="badge b-green">自动算 BCC</span></h2>
+              <div class="form-grid">
+                <label class="field full">选择指令（含 PDF 46 条 + 实机扩展 0x62 / 0x65）
+                  <select id="bldPreset"></select>
+                </label>
+                <label class="field">DestAddr（目的地址 HEX）
+                  <input id="bldDest" type="text" value="21" maxlength="4" />
+                  <span class="field-hint">摆闸默认 <code>21</code>（模块2 地址1），广播 <code>FF</code></span>
+                </label>
+                <label class="field">SourceAddr（源地址 HEX）
+                  <input id="bldSrc" type="text" value="01" maxlength="4" />
+                  <span class="field-hint">上位机常用 <code>01</code></span>
+                </label>
+                <label class="field">Command（命令 HEX）
+                  <input id="bldCmd" type="text" value="30" maxlength="4" />
+                </label>
+                <label class="field">Param（参数 HEX）
+                  <input id="bldParam" type="text" value="14" maxlength="4" />
+                </label>
+                <label class="field full">可选 Data 载荷（空格分隔 HEX，无则留空）
+                  <input id="bldData" type="text" value="" placeholder="例如：01 01" />
+                  <span class="field-hint" id="bldDataHint">无额外载荷。</span>
+                </label>
+              </div>
+              <div class="sample-row">
+                <button type="button" class="btn" id="bldIncSeq">序号 Data[0] +1（防 0x07）</button>
+                <button type="button" class="btn btn-accent" id="bldCopyHex">复制 HEX</button>
+                <button type="button" class="btn" id="bldSendToParser">送入右侧解析器 →</button>
+              </div>
+              <div id="bldError" class="callout danger" style="display:none;"></div>
+              <div class="code-wrap">
+                <div class="code-head"><span>完整发送帧（HEX）</span><span id="bldMeta" class="mono"></span></div>
+                <pre id="bldOutput">7E 04 21 01 30 14 04 7A</pre>
+              </div>
+              <div class="byte-strip" id="bldStrip"></div>
+              <div class="code-wrap">
+                <div class="code-head"><span>Python 发送片段</span><button type="button" class="copy-btn" data-copy-target="bldPyOut">复制</button></div>
+                <pre id="bldPyOut"></pre>
+              </div>
+            </div>
+
+            <!-- 解析器 -->
+            <div class="card" id="lab-parser">
+              <h2><span>② 交互式 HEX 帧解析器</span><span class="badge b-blue">校验 + 位域</span></h2>
+              <div class="sample-row">
+                <button type="button" class="chip" data-sample="7E 04 21 01 30 14 04 7A">实机查询 0x14</button>
+                <button type="button" class="chip" data-sample="7E 05 21 01 40 62 00 02 7A">实机开门 0x62</button>
+                <button type="button" class="chip" data-sample="7E 05 21 01 40 65 01 04 7A">实机IO=1 0x65</button>
+                <button type="button" class="chip" data-sample="7E 07 01 21 30 14 00 11 A1 B4 7A">模拟应答(报警+尾随)</button>
+                <button type="button" class="chip" data-sample="7E 05 01 21 40 11 07 76 7A">错误码 0x07</button>
+                <button type="button" class="chip" data-sample="7E 04 21 01 30 14 FF 7A">错 BCC</button>
+              </div>
+              <label class="field">粘贴任意 HEX 帧（支持空格 / 0x 前缀 / 连写）
+                <textarea id="prsInput">7E 07 01 21 30 14 00 11 A1 B4 7A</textarea>
+              </label>
+              <div style="margin:8px 0 10px;">
+                <button type="button" class="btn btn-accent" id="prsBtn">立即解析校验</button>
+              </div>
+              <div id="prsResult"></div>
+              <div class="byte-strip" id="prsStrip"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 05 实机对照与排雷 ==================== -->
+        <section class="view" id="view-field">
+          <div class="card card-hero" id="fd-real">
+            <div class="eyebrow">FIELD VERIFICATION · 2026-12-14 · RK3566 LOG SNAPSHOT</div>
+            <h1>PDF 原文 vs 现场实机日志逐帧对照</h1>
+            <p>以下 4 帧直接摘自 <code>192.168.10.86</code>（<code>GateAgent</code>）和 <code>192.168.10.94</code>（<code>3DGateDoor</code>）今日真实串口日志，全部通过 <code>BCC</code> 异或验证：</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>来源设备与串口</th><th>真实 HEX 帧</th><th>BCC 核验</th><th>与 PDF v1.2 对照</th></tr></thead>
+                <tbody>
+                  <tr><td><code>10.86</code> GateAgent<br><code>/dev/ttyS2 · 9600</code></td><td><code>7E 04 21 01 30 14 04 7A</code></td><td><span class="badge b-green">0x04 ✓</span></td><td>完全匹配 <code>3.4.5 查询状态</code></td></tr>
+                  <tr><td><code>10.86</code> GateAgent<br><code>/dev/ttyS2 · 9600</code></td><td><code>7E 05 21 01 40 62 00 02 7A</code></td><td><span class="badge b-green">0x02 ✓</span></td><td><span class="badge b-amber">PDF 外扩展</span> 日志对应 <code>OPEN_DOOR</code></td></tr>
+                  <tr><td><code>10.94</code> 3DGateDoor<br><code>/dev/ttyS3 · 9600</code></td><td><code>7E 05 21 01 40 65 01 04 7A</code></td><td><span class="badge b-green">0x04 ✓</span></td><td><span class="badge b-amber">PDF 外扩展</span> IO 输出置 <code>0x01</code>（报警触发）</td></tr>
+                  <tr><td><code>10.94</code> 3DGateDoor<br><code>/dev/ttyS3 · 9600</code></td><td><code>7E 05 21 01 40 65 00 05 7A</code></td><td><span class="badge b-green">0x05 ✓</span></td><td><span class="badge b-amber">PDF 外扩展</span> IO 输出复位 <code>0x00</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="fd-pitfalls">
+            <h2><span>读这份 PDF 必踩的 8 个坑（排雷清单）</span><span class="badge b-rose">已核实</span></h2>
+            <div class="risk-item high">
+              <div class="risk-head"><strong>1. 「接收 / 发送」视角反写</strong><span class="badge b-rose">高频误读</span></div>
+              <p>PDF 站在<strong>闸机主板角度</strong>编写：表里的「接收」是你从上位机<strong>发出去</strong>的帧；「发送」是闸机回给你的应答帧。</p>
+            </div>
+            <div class="risk-item high">
+              <div class="risk-head"><strong>2. 实机扩展指令 <code>0x62</code> / <code>0x65</code> 不在 2018 版 PDF 里</strong><span class="badge b-amber">版本漂移</span></div>
+              <p><code>GateAgent</code> 发过 <code>Param=0x62</code>（开门）、<code>3DGateDoor</code> 发过 <code>Param=0x65</code>（IO 输出），但帧头/尾/地址/<code>BCC</code> 规则完全沿用 v1.2；如需这两个扩展参数的完整枚举，需向硬件/固件同事索取新版协议。</p>
+            </div>
+            <div class="risk-item">
+              <div class="risk-head"><strong>3. 第 6 页返回帧 <code>[Data]</code> 长度笔误</strong><span class="badge b-amber">原文笔误</span></div>
+              <p>返回表把 <code>[Data]</code> 写成 <code>N(DataLen-4)</code>，但返回帧比发送帧多了 1 字节 <code>Result</code>，正确公式应为 <strong><code>N = DataLen - 5</code></strong>。</p>
+            </div>
+            <div class="risk-item">
+              <div class="risk-head"><strong>4. 第 22 页 <code>3.4.6 / 3.4.7</code> 返回 <code>DataLen</code> 笔误</strong><span class="badge b-amber">原文笔误</span></div>
+              <p>两节都写明了 <code>Data[0..3]</code>（4 字节），加上 <code>DestAddr + SourceAddr + Cmd + Param + Result</code>（5 字节）应为 <code>0x09</code>，但原文表格误填成 <code>0x07</code>；编写解析器时应以实际 <code>DataLen</code> 字段为准，不要硬编码 <code>0x07</code>。</p>
+            </div>
+            <div class="risk-item">
+              <div class="risk-head"><strong>5. 控制指令防重放（<code>0x07 指令序号重复</code>）</strong><span class="badge b-blue">状态陷阱</span></div>
+              <p><code>3.3.3</code>（A 向放行）、<code>3.3.4</code>（B 向放行）、<code>3.3.6</code>（取消放行）的 <code>Data[0]</code> 是操作序号；连续两次发同一序号会被拒收，记得每次自增（可用 <code>04</code> 组包器的「序号 +1」按钮）。</p>
+            </div>
+            <div class="risk-item">
+              <div class="risk-head"><strong>6. 部分参数取值留空 + 红色 <span class="mark-star">※</span> 未给图例</strong><span class="badge b-amber">信息缺失</span></div>
+              <p><code>3.1.8</code>～<code>3.1.13</code> 仅写空冒号 <code>Data[0]：；</code>，<code>3.1.14</code> 枚举写在了描述段而表格下留空；红色 <code>※</code> 文档未解释含义，联调时先用对应「读取」命令实测板子当前返回。</p>
+            </div>
+            <div class="risk-item info">
+              <div class="risk-head"><strong>7. <code>3.4.4</code> 在 CAN 总线下不可用</strong><span class="badge b-violet">物理限制</span></div>
+              <p>PDF 第 21 页特别注明：<code>3.4.4 查询未过/通过/超时次数</code> 返回 <code>DataLen=0x0E</code>（整帧 18 字节），超过经典 CAN 8 字节载荷上限。</p>
+            </div>
+            <div class="risk-item info">
+              <div class="risk-head"><strong>8. 串口独占 &amp; 别和 TCP <code>18002</code> 混用</strong><span class="badge b-blue">运维边界</span></div>
+              <p>Linux/Windows 上同一个串口同一时刻只允许一个进程稳定读写；若要人工用脚本向 <code>10.86</code> 的 <code>/dev/ttyS2</code> 发测试帧，需避开正在运行的 <code>GateAgent</code>（否则收发抢字节且会干扰现场门翼）。远程控制闸机请继续使用 <code>MY_IPC</code> 走 TCP <code>18002</code> JSON。</p>
+            </div>
+          </div>
+
+          <div class="card" id="fd-nodes">
+            <h2><span>关联现场设备速查（2026-12-14 局域网实测）</span><span class="badge b-green">快照</span></h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>设备 / 角色</th><th>IP 与端口</th><th>运行程序</th><th>协议备注</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>CH-1 双门闸机（在线）</strong></td><td><code>192.168.10.86</code> / <code>192.168.1.170</code><br><code>:18002</code> · <code>:16002</code> · <code>:8080</code></td><td><code>GateAgent</code></td><td>对外 JSON，对内 <code>/dev/ttyS2</code> <code>7E..7A</code></td></tr>
+                  <tr><td><strong>ControlPanel 控制台（在线）</strong></td><td><code>192.168.10.85</code> / <code>192.168.1.250</code><br><code>:8080</code></td><td><code>control_panel_service</code></td><td>SQLite 登记 <code>CH-1/CH3/CH-4/CH-N-01</code> 共 4 台 <code>18002</code> 闸机</td></tr>
+                  <tr><td><strong>3DGateDoor 检测板（在线）</strong></td><td><code>192.168.10.94</code> / <code>192.168.10.11</code><br><code>:17001</code> · <code>:8080</code></td><td><code>3DGateDoor</code></td><td><code>17001</code> 仅收 3D 雷达 <code>10.221</code>，对内 <code>/dev/ttyS3</code> 发 <code>0x65</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="./js/notes-nav.js"></script>
+  <script src="./js/buses_swing_protocol.js"></script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+{
+  "meta": {
+    "description": "单门闸机电子票核销入园/出闸全流程 Mock 数据",
+    "egate_tcp": {
+      "host": "127.0.0.1",
+      "port": 18002,
+      "ipc_addr": 1,
+      "ev_addr": 33
+    },
+    "prioticket_api": {
+      "base_url": "http://127.0.0.1:18080/v3.2/supplier",
+      "client_id": "MOCK_CLIENT_ID",
+      "client_secret": "MOCK_CLIENT_SECRET",
+      "api_key": "MOCK_API_KEY",
+      "mock_token_response": {
+        "access_token": "mock.jwt.token.supplier.v32",
+        "token_type": "Bearer",
+        "expires_in": 3600,
+        "scope": "https://www.prioticketapis.com/auth/supplier.redemption"
+      }
+    }
+  },
+  "mock_prioticket_db": {
+    "SG20261202": {
+      "passcode": "SG20261202",
+      "supplier_id": "145",
+      "supplier_name": "Singapore Smart Gate Attraction",
+      "redeem_status": "PENDING",
+      "redeem_type": "VOUCHER",
+      "redeem_count": 0,
+      "force_entry_allowed": false,
+      "product_title": "Single Gate Adult Entry Ticket"
+    },
+    "3001460712961999": {
+      "passcode": "3001460712961999",
+      "supplier_id": "145",
+      "supplier_name": "Singapore Smart Gate Attraction",
+      "redeem_status": "TOO_EARLY",
+      "redeem_type": "PASS",
+      "redeem_count": 0,
+      "force_entry_allowed": true,
+      "product_title": "Early Arrival Test Pass"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "case_1_normal_enter",
+      "name": "场景1：单门正向扫码核销入园（有效票 REDEEMED -> 开1号门 -> 安全区占用/清空 -> 关门复位）",
+      "direction": 1,
+      "approve_force_entry": false,
+      "expect_pass": true,
+      "ev_qr_event": {
+        "cmd": "EVENT_QR_CODE",
+        "billno": "20261203115558001",
+        "target": 1,
+        "source": 33,
+        "msg": "Scan QR Code",
+        "status": "success",
+        "data": {
+          "qr_code_content": "https://egate.example.sg/pass?passcode=SG20261202"
+        }
+      },
+      "ev_pass_events": [
+        {
+          "cmd": "EVENT_SAFETY_ZONE_OCCUPIED",
+          "billno": "20261203115558002",
+          "target": 1,
+          "source": 33,
+          "msg": "Safety Zone Occupied",
+          "data": {
+            "door": 1,
+            "zone": 1
+          }
+        },
+        {
+          "cmd": "EVENT_SAFETY_ZONE_CLEARED",
+          "billno": "20261203115558003",
+          "target": 1,
+          "source": 33,
+          "msg": "Safety Zone Cleared",
+          "data": {
+            "door": 1,
+            "zone": 1
+          }
+        },
+        {
+          "cmd": "EVENT_COUNT_SYNC",
+          "billno": "20261203115558004",
+          "target": 1,
+          "source": 33,
+          "msg": "Count Sync",
+          "data": {
+            "doorId": 1,
+            "enterTotal": 1,
+            "leaveTotal": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "case_2_already_redeemed",
+      "name": "场景2：重复扫码核销失败（ALREADY_REDEEMED -> 拒开1号门 -> 亮红灯 + 报错蜂鸣）",
+      "direction": 1,
+      "approve_force_entry": false,
+      "expect_pass": false,
+      "ev_qr_event": {
+        "cmd": "EVENT_QR_CODE",
+        "billno": "20261203115558011",
+        "target": 1,
+        "source": 33,
+        "msg": "Scan QR Code",
+        "status": "success",
+        "data": {
+          "qr_code_content": "SG20261202"
+        }
+      },
+      "ev_pass_events": []
+    },
+    {
+      "id": "case_3_too_early_force",
+      "name": "场景3：早到票核销覆盖（TOO_EARLY -> 人工核准 force_entry=true 重发 -> REDEEMED 放行）",
+      "direction": 1,
+      "approve_force_entry": true,
+      "expect_pass": true,
+      "ev_qr_event": {
+        "cmd": "EVENT_QR_CODE",
+        "billno": "20261203115558021",
+        "target": 1,
+        "source": 33,
+        "msg": "Scan QR Code",
+        "status": "success",
+        "data": {
+          "qr_code_content": "https://egate.example.sg/pass?passcode=3001460712961999"
+        }
+      },
+      "ev_pass_events": [
+        {
+          "cmd": "EVENT_SAFETY_ZONE_OCCUPIED",
+          "billno": "20261203115558022",
+          "target": 1,
+          "source": 33,
+          "msg": "Safety Zone Occupied",
+          "data": {
+            "door": 1,
+            "zone": 1
+          }
+        },
+        {
+          "cmd": "EVENT_SAFETY_ZONE_CLEARED",
+          "billno": "20261203115558023",
+          "target": 1,
+          "source": 33,
+          "msg": "Safety Zone Cleared",
+          "data": {
+            "door": 1,
+            "zone": 1
+          }
+        },
+        {
+          "cmd": "EVENT_COUNT_SYNC",
+          "billno": "20261203115558024",
+          "target": 1,
+          "source": 33,
+          "msg": "Count Sync",
+          "data": {
+            "doorId": 1,
+            "enterTotal": 2,
+            "leaveTotal": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "case_4_single_exit",
+      "name": "场景4：单门反向出闸通行（direct=2 -> 免扫码开1号门 -> 安全区占用/清空 -> 出闸计数 -> 关门复位）",
+      "direction": 2,
+      "approve_force_entry": false,
+      "expect_pass": true,
+      "ev_qr_event": null,
+      "ev_pass_events": [
+        {
+          "cmd": "EVENT_SAFETY_ZONE_OCCUPIED",
+          "billno": "20261203115558031",
+          "target": 1,
+          "source": 33,
+          "msg": "Safety Zone Occupied",
+          "data": {
+            "door": 1,
+            "zone": 1
+          }
+        },
+        {
+          "cmd": "EVENT_SAFETY_ZONE_CLEARED",
+          "billno": "20261203115558032",
+          "target": 1,
+          "source": 33,
+          "msg": "Safety Zone Cleared",
+          "data": {
+            "door": 1,
+            "zone": 1
+          }
+        },
+        {
+          "cmd": "EVENT_COUNT_SYNC",
+          "billno": "20261203115558033",
+          "target": 1,
+          "source": 33,
+          "msg": "Count Sync",
+          "data": {
+            "doorId": 1,
+            "enterTotal": 2,
+            "leaveTotal": 1
+          }
+        }
+      ]
+    }
+  ]
+}

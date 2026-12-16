@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>eGate 3D 智能闸机仿真控制台</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%2338bdf8'/></svg>" />
+  <script src="./lib/three.min.js"></script>
+  <script src="./lib/single-gate.js"></script>
+  <style>
+    :root {
+      --bg-app: #080d16;
+      --bg-panel: #0e1624;
+      --bg-card: #131e30;
+      --bg-input: #0a101b;
+      --border: #223149;
+      --border-hi: #344a6e;
+      --text: #eef2f8;
+      --text-dim: #94a3b8;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --font-sans: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg-app);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 440px;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100vh;
+      width: 100vw;
+    }
+    /* Header */
+    .header {
+      grid-column: 1 / -1;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 52px;
+      padding: 7px 18px;
+      gap: 6px 12px;
+      flex-wrap: wrap;
+    }
+    .header-left { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+    .logo-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .header-title { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--font-mono); font-size: 11.5px;
+      padding: 3px 10px; border-radius: 999px;
+      background: rgba(148,163,184,0.12);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .pill.online { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.4); color: #34d399; }
+    .pill.tcp-on { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.4); color: #7dd3fc; }
+    .header-right { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
+    .gate-layout-toggle { display: inline-flex; gap: 4px; flex-shrink: 0; }
+    .gate-layout-toggle button:disabled { cursor: default; opacity: 0.65; }
+    [data-dual-only][hidden], [data-single-only][hidden] { display: none; }
+    .layout-feedback { color: var(--text-dim); font-size: 12px; }
+    .gate-flow-hint { color: var(--text-dim); font-size: 12px; line-height: 1.55; margin: 0 0 8px; }
+    .single-test-result {
+      display: block;
+      margin-top: 12px;
+      padding: 8px 10px;
+      border-left: 2px solid var(--border-hi);
+      background: var(--bg-input);
+      color: var(--text-dim);
+      min-height: 34px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .single-test-result[data-state="running"] { border-color: var(--accent); color: var(--text); }
+    .single-test-result[data-state="passed"] { border-color: var(--green); color: #6ee7b7; }
+    .single-test-result[data-state="failed"] { border-color: var(--red); color: #fca5a5; }
+    #tab-single-test button:disabled { opacity: 0.55; cursor: default; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn.primary:hover { background: #0369a1; color: #fff; }
+    .btn.success { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.45); color: #34d399; }
+    .btn.warn { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+    .btn.danger { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #f87171; }
+    .btn.active { background: var(--accent); border-color: var(--accent); color: #06121f; }
+
+    /* 3D Viewport */
+    .viewport-wrap {
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #122036 0%, #070b13 85%);
+      overflow: hidden;
+    }
+    #canvas3d { width: 100%; height: 100%; display: block; outline: none; }
+
+    /* HUD Overlays on 3D Canvas */
+    .hud-top-left {
+      position: absolute; top: 14px; left: 14px;
+      display: flex; flex-direction: column; gap: 8px;
+      pointer-events: none;
+    }
+    .hud-card {
+      background: rgba(11, 18, 30, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      backdrop-filter: blur(8px);
+      border-radius: 8px;
+      padding: 10px 13px;
+      pointer-events: auto;
+      font-size: 12px;
+    }
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 6px 14px;
+      font-family: var(--font-mono);
+    }
+    .hud-k { color: var(--text-dim); font-size: 11px; }
+    .hud-v { font-weight: 700; font-size: 13px; color: var(--text); }
+    .hud-v.open { color: #34d399; }
+    .hud-v.alarm { color: #f87171; animation: blink 0.8s infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .hud-top-right {
+      position: absolute; top: 14px; right: 14px;
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .hud-bottom-left {
+      position: absolute; bottom: 14px; left: 14px;
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    }
+    .led-legend {
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      background: rgba(11, 18, 30, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+    .led-dot {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.04);
+    }
+    .dot-swatch {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #334155;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .cam-hint {
+      position: absolute; bottom: 14px; right: 14px;
+      font-size: 11px; color: var(--text-dim);
+      background: rgba(11,18,30,0.72);
+      padding: 5px 10px; border-radius: 6px;
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+
+    /* Manual Walker Floating Dock */
+    .manual-dock {
+      position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%);
+      background: rgba(11, 18, 30, 0.90);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(10px);
+      border-radius: 10px;
+      padding: 9px 14px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      z-index: 10;
+      min-width: 520px;
+      max-width: 94%;
+    }
+    .manual-dock.visible { display: flex; }
+    .manual-status {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #7dd3fc;
+      text-align: center;
+    }
+    .manual-status.blocked { color: #f87171; font-weight: 700; }
+    .manual-btns { display: flex; gap: 7px; flex-wrap: nowrap; justify-content: center; }
+    .manual-btns .btn { user-select: none; -webkit-user-select: none; padding: 6px 12px; }
+
+    /* Right Control Panel */
+    .side-panel {
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .panel-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-input);
+    }
+    .panel-tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      padding: 10px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .panel-tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: var(--bg-panel);
+    }
+    .panel-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px;
+    }
+    .panel-scroll::-webkit-scrollbar { width: 6px; }
+    .panel-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.25); border-radius: 3px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .ctrl-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .ctrl-title {
+      font-size: 12px; font-weight: 700; color: var(--accent);
+      margin-bottom: 9px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .form-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+    }
+    .form-row label { font-size: 12px; color: var(--text-dim); width: 72px; flex-shrink: 0; }
+    select, input[type="text"] {
+      flex: 1; min-width: 0;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+
+    /* Protocol Log */
+    .log-wrap {
+      border-top: 1px solid var(--border);
+      background: #070b12;
+      height: clamp(120px, 26vh, 225px);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .log-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px; font-weight: 700; color: var(--text-dim);
+    }
+    .log-body {
+      flex: 1; overflow-y: auto; padding: 8px 10px;
+      font-family: var(--font-mono); font-size: 11px; line-height: 1.45;
+    }
+    .log-item {
+      padding: 5px 7px;
+      border-radius: 4px;
+      margin-bottom: 5px;
+      background: rgba(255,255,255,0.03);
+      border-left: 3px solid var(--accent);
+      word-break: break-all;
+    }
+    .log-item.ev { border-left-color: var(--amber); }
+    .log-meta { display: flex; justify-content: space-between; color: var(--text-dim); margin-bottom: 2px; }
+    .log-cmd { color: #7dd3fc; font-weight: 700; }
+    .log-item.ev .log-cmd { color: #fbbf24; }
+
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 48vh auto; height: auto; min-height: 100vh; overflow: auto; }
+      html, body { overflow: auto; }
+    }
+    @media (max-width: 600px) {
+      .hud-top-right { left: 14px; }
+      .hud-top-left { top: 52px; }
+      .hud-grid { grid-template-columns: repeat(3, auto); }
+      .manual-dock { min-width: 0; width: calc(100% - 20px); }
+      .manual-btns { flex-wrap: wrap; }
+      .btn-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .btn-grid-2 .btn { white-space: normal; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <header class="header">
+    <div class="header-left">
+      <div class="logo-dot"></div>
+      <div class="header-title">eGate 3D 智能闸机仿真控制台</div>
+      <span class="pill" id="wsBadge">WS 连接中...</span>
+      <span class="pill" id="tcpBadge">TCP 客户端: 0 (端口 17001 / 18002)</span>
+    </div>
+    <div class="header-right">
+      <div class="gate-layout-toggle" id="gateLayoutToggle" role="group" aria-label="闸机结构模式" title="切换模式会重置当前仿真状态">
+        <button type="button" class="btn" data-layout="single" aria-pressed="false">单门模式</button>
+        <button type="button" class="btn active" data-layout="dual" aria-pressed="true">双门模式</button>
+      </div>
+      <span class="layout-feedback" id="layoutFeedback" role="status" hidden></span>
+      <button class="btn" id="manualTopBtn" onclick="toggleManualMode()">🎮 控制小人: 关</button>
+      <button class="btn" id="soundToggle">🔊 音效: 开</button>
+      <button class="btn warn" id="resetSimBtn">↺ 重置闸机状态</button>
+    </div>
+  </header>
+
+  <!-- 左侧 3D 视口 -->
+  <div class="viewport-wrap" id="viewportWrap">
+    <canvas id="canvas3d"></canvas>
+
+    <div class="hud-top-left">
+      <div class="hud-card">
+        <div class="hud-grid">
+          <div><div class="hud-k" id="hudDoorALabel">DOOR A (1)</div><div class="hud-v" id="hudDoorA">关闭</div></div>
+          <div data-dual-only><div class="hud-k">DOOR B (2)</div><div class="hud-v" id="hudDoorB">关闭</div></div>
+          <div><div class="hud-k">通道方向</div><div class="hud-v" id="hudDirect">进站 (1)</div></div>
+          <div><div class="hud-k">通行模式</div><div class="hud-v" id="hudMode">Normal / 1:1</div></div>
+          <div><div class="hud-k" id="hudCntALabel">A 进 / 出</div><div class="hud-v" id="hudCntA">0 / 0</div></div>
+          <div data-dual-only><div class="hud-k">B 进 / 出</div><div class="hud-v" id="hudCntB">0 / 0</div></div>
+          <div data-dual-only><div class="hud-k">区域人数</div><div class="hud-v" id="hudAreaCnt">0 / 0</div></div>
+          <div><div class="hud-k">安防报警</div><div class="hud-v" id="hudAlarm">正常</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <button class="btn" onclick="setCameraPreset('iso')">斜角全景</button>
+      <button class="btn" id="frontViewBtn" onclick="setCameraPreset('frontA')">正视 A 门</button>
+      <button class="btn" onclick="setCameraPreset('top')">俯视通道</button>
+      <button class="btn" data-dual-only onclick="setCameraPreset('fr')">核验区特写</button>
+    </div>
+
+    <div class="manual-dock" id="manualDock">
+      <div class="manual-status" id="manualStatus">Z: +3.10m · 区域: A门外（按 W/↑ 前进，S/↓ 后退，Space 跳跃）</div>
+      <div class="manual-btns">
+        <button class="btn primary" id="btnHoldForward">⬆ 向前走 (W)</button>
+        <button class="btn primary" id="btnHoldBackward">⬇ 向后退 (S)</button>
+        <button class="btn warn" id="btnManualJump">⏫ 跳 (Space)</button>
+        <button class="btn" id="manualEntryBtn" onclick="resetManualPos(3.1)">📍 A 门外</button>
+        <button class="btn" id="manualExitBtn" onclick="resetManualPos(-3.1)">📍 B 门外</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom-left">
+      <div class="led-legend" id="ledLegend"></div>
+    </div>
+
+    <div class="cam-hint">左键拖拽旋转 · 滚轮缩放 · 右键平移</div>
+  </div>
+
+  <!-- 右侧仿真与报文控制区 -->
+  <aside class="side-panel">
+    <div class="panel-tabs">
+      <button class="panel-tab" data-tab="single-test" data-single-only hidden>单门测试</button>
+      <button class="panel-tab active" data-tab="walk">行人演练</button>
+      <button class="panel-tab" data-tab="ctrl">闸机控制</button>
+      <button class="panel-tab" data-tab="periph">外设/传感</button>
+      <button class="panel-tab" data-tab="led">LED/声音</button>
+    </div>
+
+    <div class="panel-scroll">
+      <div class="tab-pane" id="tab-single-test" data-single-only hidden>
+        <section class="ctrl-box" aria-labelledby="singleTestTitle">
+          <div class="ctrl-title"><span id="singleTestTitle">1 号门独立测试</span><span id="singleTestStatus">空闲</span></div>
+          <p class="gate-flow-hint">内置票务结果用于演练单门的放行逻辑。测试结果和仿真报文可在下方查看。</p>
+          <div class="btn-grid-2">
+            <button type="button" class="btn success" data-single-test="enter">核销通过 · 入闸</button>
+            <button type="button" class="btn danger" data-single-test="deny">票已过期 · 拒绝入闸</button>
+            <button type="button" class="btn primary" data-single-test="exit">反向通行 · 出闸</button>
+            <button type="button" class="btn warn" data-single-test="safety">安全区占用 · 防夹</button>
+          </div>
+          <output id="singleTestResult" class="single-test-result" aria-live="polite">选择一项测试。</output>
+        </section>
+        <div class="ctrl-box">
+          <div class="ctrl-title"><span>PrioTicket V3.2 测试票库 &amp; 上位机联调</span><button type="button" class="btn" style="padding:2px 8px;font-size:11px" onclick="resetPrioTickets()">🔄 重置票库</button></div>
+          <div class="form-row" style="margin-bottom:6px">
+            <label style="font-size:11.5px">选择票码</label>
+            <select id="selSinglePasscode" style="font-size:11.5px">
+              <option value="3001460712961757">3001460712961757 · 正常成人票</option>
+              <option value="3001460712961888">3001460712961888 · 已核销重复票</option>
+              <option value="3001460712961999">3001460712961999 · 早到票 (TOO_EARLY)</option>
+              <option value="3001460712961666">3001460712961666 · 过期票 (EXPIRED)</option>
+              <option value="3001460712961555">3001460712961555 · 城市卡 (CITYCARD)</option>
+              <option value="SG20261202">SG20261202 · 默认扫码测试票</option>
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-dim);cursor:pointer;margin-bottom:8px">
+            <input type="checkbox" id="chkForceEntry" /> 传入 <code>force_entry: true</code>（特批覆盖 TOO_EARLY / TOO_LATE）
+          </label>
+          <div class="btn-grid-2">
+            <button type="button" class="btn primary" data-single-test="prio-selected">🎫 核销所选票码</button>
+            <button type="button" class="btn" id="singleExternalScan" onclick="simQr()">📱 上报测试二维码</button>
+          </div>
+          <p class="gate-flow-hint" style="margin:6px 0 0">左键实调本地 <code>/v3.2/supplier</code> HTTP 核销；右键发 <code>EVENT_QR_CODE</code> 交外部 Python/Demo 处置。</p>
+        </div>
+      </div>
+      <!-- Tab 1: 虚拟行人 3D 演练与传感器 -->
+      <div class="tab-pane active" id="tab-walk">
+        <div class="ctrl-box">
+          <div class="ctrl-title"><span>🎮 手动控制小人前后行走</span><span id="manualBadge" style="color:var(--text-dim)">未启用</span></div>
+          <div class="btn-grid-2" style="margin-bottom:8px">
+            <button class="btn primary" id="manualPanelBtn" onclick="toggleManualMode()">开启手动控制模式</button>
+            <button class="btn" id="manualRestartBtn" onclick="resetManualPos(3.1)">放到 A 门外重试</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-dim);cursor:pointer;margin-bottom:6px">
+            <input type="checkbox" id="chkDoorCollision" checked /> 启用门扇物理阻挡（关闭时需在 IPCDemo 点开门才能通过）
+          </label>
+          <div style="font-size:11.5px;color:var(--text-dim);line-height:1.5">
+            键盘 <code>W/↑</code> 前进、<code>S/↓</code> 后退、<code>A/D</code> 左右移、<code>Space</code> 跳跃。<span id="manualEventHint">进出安全区与核验区时会上报对应事件。</span>
+          </div>
+        </div>
+
+        <div class="ctrl-box" data-dual-only>
+          <div class="ctrl-title"><span>3D 虚拟行人通行场景演练</span><span id="walkStatus" style="color:var(--text-dim)">空闲</span></div>
+          <p class="gate-flow-hint">模拟电子票核销后开 A 门，进入核验区，关 A 门后再开 B 门。</p>
+          <div class="btn-grid-2" style="margin-bottom:8px">
+            <button class="btn success" id="enterScenarioBtn" onclick="runScenario('enter')">▶ 正常入闸 (A → B)</button>
+            <button class="btn primary" id="exitScenarioBtn" onclick="runScenario('exit')">◀ 正常出闸 (B → A)</button>
+            <button class="btn warn" data-dual-only onclick="runScenario('mantrap')">⚠ 尾随闯入 (MANTRAP)</button>
+            <button class="btn danger" data-dual-only onclick="runScenario('break_in')">🚨 翻越门扇 (BREAK_IN)</button>
+          </div>
+          <div class="btn-grid-2">
+            <button class="btn warn" onclick="triggerSafetyZone(true)">🛑 安全区占用 (防夹)</button>
+            <button class="btn success" onclick="triggerSafetyZone(false)">✅ 安全区清空恢复</button>
+          </div>
+        </div>
+
+        <div class="ctrl-box" data-dual-only>
+          <div class="ctrl-title"><span>单独推送通道生命周期事件 (EV → IPC)</span></div>
+          <div class="btn-row">
+            <button class="btn" data-dual-only onclick="sendEvEvent('EVENT_ENTER', {door:1})">进入核验区 (A)</button>
+            <button class="btn" data-dual-only onclick="sendEvEvent('EVENT_EXIT', {door:2})">离开核验区 (B)</button>
+            <button class="btn" data-dual-only onclick="sendEvEvent('EVENT_CLEAN', {})">核验区清空 CLEAN</button>
+            <button class="btn danger" onclick="sendEvEvent('EVENT_INTRUSION', {})">EVENT_INTRUSION (Demo)</button>
+            <button class="btn" data-dual-only onclick="sendEvEvent('EVENT_AREA_OCCUPIED', [{area:8000,status:0},{area:8001,status:1}])">红外/雷达占位</button>
+            <button class="btn" data-dual-only onclick="incAreaCount()">区域人数 +1</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: 门控 / 模式 / FR（内置上位机测试） -->
+      <div class="tab-pane" id="tab-ctrl">
+        <div class="ctrl-box">
+          <div class="ctrl-title"><span id="doorControlTitle">AB 双门开关控制 (OPEN_DOOR)</span></div>
+          <div class="form-row">
+            <label>开门方向</label>
+            <select id="selDoorDir">
+              <option value="1">1 - 正向 (Forward)</option>
+              <option value="2">2 - 反向 (Reverse)</option>
+            </select>
+          </div>
+          <div class="form-row" data-dual-only>
+            <label>FR 联动</label>
+            <select id="selDoorFr">
+              <option value="1">1 - No FR</option>
+              <option value="2">2 - Person-ID 1:1</option>
+              <option value="3">3 - POTD</option>
+            </select>
+          </div>
+          <div class="btn-grid-2">
+            <button class="btn success" id="openPrimaryDoorBtn" onclick="sendDoor(1,1)">开 A 门 (OPEN A)</button>
+            <button class="btn" id="closePrimaryDoorBtn" onclick="sendDoor(1,0)">关 A 门 (CLOSE A)</button>
+            <button class="btn success" data-dual-only onclick="sendDoor(2,1)">开 B 门 (OPEN B)</button>
+            <button class="btn" data-dual-only onclick="sendDoor(2,0)">关 B 门 (CLOSE B)</button>
+          </div>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn primary" style="flex:1" onclick="sendIpcCmd('QUERY_DOOR_STATUS', undefined, 'Query Door Status')">查询门状态</button>
+            <button class="btn warn" style="flex:1" onclick="sendIpcCmd('CLEAR_ALARM', {}, 'Clear Alarm')">清除报警</button>
+          </div>
+        </div>
+
+        <div class="ctrl-box">
+          <div class="ctrl-title"><span>双向通行模式 &amp; 方向 (v1.2)</span></div>
+          <div class="form-row">
+            <label>入口模式</label>
+            <select id="selEnterMode"><option value="1">1 - Normal</option><option value="2">2 - Cardless</option></select>
+          </div>
+          <div class="form-row">
+            <label>入口 FR</label>
+            <select id="selEnterFr"><option value="1">1 - No FR</option><option value="2" selected>2 - 1:1</option><option value="3">3 - POTD</option><option value="4">4 - Cardless entry</option></select>
+          </div>
+          <div class="form-row">
+            <label>出口模式</label>
+            <select id="selExitMode"><option value="1">1 - Normal</option><option value="2">2 - Cardless</option></select>
+          </div>
+          <div class="form-row">
+            <label>出口 FR</label>
+            <select id="selExitFr"><option value="1">1 - No FR</option><option value="2" selected>2 - 1:1</option><option value="3">3 - POTD</option><option value="5">5 - Cardless exit</option></select>
+          </div>
+          <div class="btn-grid-2" style="margin-bottom:10px">
+            <button class="btn primary" onclick="sendPassModel()">设置模式</button>
+            <button class="btn" onclick="sendIpcCmd('QUERY_PASS_MODEL', undefined, 'Query Pass Model')">查询模式</button>
+          </div>
+          <div class="form-row">
+            <label>通道方向</label>
+            <select id="selPassDir"><option value="1">1 - 进站 Entry</option><option value="2">2 - 出站 Exit</option><option value="3">3 - 双向 Both</option></select>
+          </div>
+          <div class="btn-grid-2">
+            <button class="btn" onclick="sendIpcCmd('SET_PASS_DIRECT', {direct: Number(selPassDir.value)}, 'Set Pass Direct')">设置方向</button>
+            <button class="btn" data-dual-only onclick="sendIpcCmd('START_FR', {mode:1, door_id:1}, 'Start FR')">触发 FR 扫脸光环</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: 证件与生物特征外设模拟 -->
+      <div class="tab-pane" id="tab-periph">
+        <div class="ctrl-box">
+          <div class="ctrl-title"><span>模拟证件读取外设 (EV → IPC)</span></div>
+          <div class="btn-grid-2">
+            <button class="btn primary" onclick="simIdCard()">🪪 刷身份证 (ID_CARD)</button>
+            <button class="btn primary" onclick="simPassport()">🛂 刷护照 (PASSPORT)</button>
+            <button class="btn primary" onclick="simQr()">📱 扫二维码 (QR_CODE)</button>
+            <button class="btn" onclick="sendIpcCmd('HEART_BEAT', {}, 'Heartbeat')">💓 发送心跳 HEART_BEAT</button>
+          </div>
+        </div>
+        <div class="ctrl-box">
+          <div class="ctrl-title"><span>模拟生物特征核验外设 (EV → IPC)</span></div>
+          <div class="btn-grid-2">
+            <button class="btn success" onclick="simFingerprint()">👆 指纹采集 (FINGERPRINT)</button>
+            <button class="btn success" onclick="simIris()">👁 虹膜采集 (IRIS)</button>
+            <button class="btn success" onclick="simFaceVerify()">🧑 人脸 1:1 (FACE_VERIFY)</button>
+            <button class="btn success" onclick="simFaceRecog()">👥 人脸 1:N (RECOGNITION)</button>
+          </div>
+          <div style="margin-top:6px">
+            <button class="btn" style="width:100%" onclick="simFaceCapture()">📷 人脸抓拍 (FACE_CAPTURE)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: 8组 LED 位掩码 & 9组蜂鸣器 -->
+      <div class="tab-pane" id="tab-led">
+        <div class="ctrl-box">
+          <div class="ctrl-title"><span id="ledControlTitle">8 组 LED 灯位掩码精确调试</span></div>
+          <div class="form-row">
+            <label>LED 组号</label>
+            <select id="selLedGroup" onchange="refreshLedColorOpts()">
+              <option value="1">组 1 (A门外红绿)</option>
+              <option value="2">组 2 (A门内红绿)</option>
+              <option value="3">组 3 (左通道红绿)</option>
+              <option value="4">组 4 (中柱四色塔灯)</option>
+              <option value="5">组 5 (右通道红绿)</option>
+              <option value="6">组 6 (B门内红绿)</option>
+              <option value="7">组 7 (B门外红绿)</option>
+              <option value="8">组 8 (B柱四色塔灯)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>点亮掩码</label>
+            <select id="selLedMask"></select>
+          </div>
+          <div class="btn-grid-2">
+            <button class="btn primary" onclick="sendSingleLed()">下发单组 LED</button>
+            <button class="btn warn" onclick="sendAllLedTest()">全亮测试 (组4/8=15)</button>
+          </div>
+        </div>
+
+        <div class="ctrl-box">
+          <div class="ctrl-title"><span>9 组 Buzzer 声效合成测试 (0 ~ 8)</span></div>
+          <div class="btn-grid-2" id="buzzerBtns"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 实时协议流水 -->
+    <div class="log-wrap">
+      <div class="log-head">
+        <span>TCP / 仿真协议流水 (JSON)</span>
+        <button class="btn" style="padding:2px 8px;font-size:11px" onclick="clearLogs()">清空</button>
+      </div>
+      <div class="log-body" id="logBody"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+/* =====================================================================
+ * 1. 状态与 WebSocket 通信层（同时兼容纯离线沙盒运行）
+ * ===================================================================== */
+const BUZZER_LABELS = [
+  "0 · 叮咚门铃", "1 · 报错提示(卟卟)", "2 · 电梯到达(叮)",
+  "3 · 操作成功", "4 · 操作失败", "5 · 故障四连(哔哔)",
+  "6 · 紧急警报", "7 · 蜂鸣器滴滴", "8 · 防盗报警"
+];
+
+let ws = null;
+let wsConnected = false;
+let soundEnabled = true;
+let audioCtx = null;
+
+function defaultGateState(layout) {
+  const state = {
+    layout,
+    doors: { "1": { door: 1, status: 0, direct: 1 }, "2": { door: 2, status: 0, direct: 1 } },
+    leds: { "1": 1, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 2, "8": 0 },
+    pass_model: { enter_mode: 1, fr_mode: 2, exit_mode: 1, exit_fr_mode: 2 },
+    pass_direct: 1,
+    alarm: { mantrap: false, break_in: false, safety_zone: false, safety_zone_a: false, safety_zone_b: false },
+    counts: { "1": { doorId: 1, enterTotal: 0, leaveTotal: 0 }, "2": { doorId: 2, enterTotal: 0, leaveTotal: 0 }, area1: 0, area2: 0 },
+    fr: { active: false, mode: 1, door_id: 1 }
+  };
+  if (layout === "single") {
+    delete state.doors["2"];
+    delete state.counts["2"];
+    state.doors["1"].close_blocked = false;
+    state.leds = { "1": 1, "2": 0 };
+    state.pass_model.fr_mode = state.pass_model.exit_fr_mode = 1;
+  }
+  return state;
+}
+
+let gateState = defaultGateState("dual");
+let appliedLayout;
+let requestedLayout;
+let layoutRequestTimer;
+let bridgeHasLayout;
+
+function makeBillNo() {
+  const d = new Date();
+  const p = (n, l = 2) => String(n).padStart(l, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${p(d.getMilliseconds(), 3)}`;
+}
+
+function appendLog(dir, cmd, payload, isEv) {
+  const body = document.getElementById("logBody");
+  const item = document.createElement("div");
+  item.className = "log-item" + (isEv ? " ev" : "");
+  const timeStr = new Date().toTimeString().slice(0, 8);
+  item.innerHTML = `
+    <div class="log-meta"><span class="log-cmd">[${dir}] ${cmd}</span><span>${timeStr}</span></div>
+    <div>${JSON.stringify(payload)}</div>
+  `;
+  body.insertBefore(item, body.firstChild);
+  while (body.children.length > 60) body.removeChild(body.lastChild);
+}
+
+function clearLogs() {
+  document.getElementById("logBody").innerHTML = "";
+}
+
+function bridgeConnected() {
+  return wsConnected && ws?.readyState === WebSocket.OPEN;
+}
+
+function finishLayoutRequest(message = "") {
+  clearTimeout(layoutRequestTimer);
+  requestedLayout = undefined;
+  const feedback = document.getElementById("layoutFeedback");
+  feedback.textContent = message;
+  feedback.hidden = !message;
+  syncLayoutButtons();
+}
+
+function setGateLayout(layout) {
+  if (layout === gateState.layout || requestedLayout) return;
+  if (bridgeConnected()) {
+    if (bridgeHasLayout === false) {
+      finishLayoutRequest("网关版本较旧，请重启仿真服务");
+      return;
+    }
+    requestedLayout = layout;
+    syncLayoutButtons();
+    const feedback = document.getElementById("layoutFeedback");
+    feedback.textContent = "切换中…";
+    feedback.hidden = false;
+    try {
+      ws.send(JSON.stringify({ action: "set_gate_layout", layout }));
+      layoutRequestTimer = setTimeout(() => finishLayoutRequest("网关未确认切换，请重试"), 1600);
+    } catch (error) {
+      finishLayoutRequest("连接已断开，请重试");
+    }
+  } else {
+    finishLayoutRequest();
+    gateState = defaultGateState(layout);
+    syncVisualFromState();
+  }
+}
+
+function connectWS() {
+  if (!location.host) {
+    document.getElementById("wsBadge").textContent = "纯本地沙盒模式";
+    return;
+  }
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen = () => {
+    wsConnected = true;
+    const badge = document.getElementById("wsBadge");
+    badge.textContent = "WS 桥接已连接";
+    badge.classList.add("online");
+  };
+  ws.onclose = () => {
+    wsConnected = false;
+    bridgeHasLayout = undefined;
+    if (requestedLayout) {
+      gateState = defaultGateState(requestedLayout);
+      finishLayoutRequest();
+      syncVisualFromState();
+    }
+    const badge = document.getElementById("wsBadge");
+    badge.textContent = "WS 已断开 (重连中)";
+    badge.classList.remove("online");
+    setTimeout(connectWS, 2000);
+  };
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "state") {
+        gateState = msg.state;
+        bridgeHasLayout = gateState.layout === "single" || gateState.layout === "dual";
+        gateState.layout ||= "dual";
+        if (requestedLayout === gateState.layout) finishLayoutRequest();
+        const tb = document.getElementById("tcpBadge");
+        tb.textContent = `TCP 客户端: ${msg.tcpCount} (端口 17001 / 18002)`;
+        tb.classList.toggle("tcp-on", msg.tcpCount > 0);
+        if (msg.prioTickets) updatePrioTicketsUi(msg.prioTickets);
+        syncVisualFromState();
+      } else if (msg.type === "log") {
+        appendLog(msg.dir, msg.cmd, msg.payload, String(msg.dir).startsWith("EV"));
+      } else if (msg.type === "buzzer") {
+        playBuzzerSound(msg.voice);
+      } else if (msg.type === "fr_pulse") {
+        frPulseTimer = 2.0;
+      }
+    } catch (e) { console.error(e); }
+  };
+}
+
+function sendIpcCmd(cmd, data, msg = "") {
+  const pkt = { cmd, billno: makeBillNo(), target: 33, source: 1, msg: msg || cmd };
+  if (data !== undefined) pkt.data = data;
+
+  if (bridgeConnected()) {
+    ws.send(JSON.stringify({ action: "ipc_cmd", layout: gateState.layout, packet: pkt }));
+  } else {
+    // 离线沙盒兜底本地执行
+    appendLog("IPC → EV (本地)", cmd, pkt, false);
+    applyLocalIpcFallback(pkt);
+  }
+}
+
+function sendEvEvent(cmd, data, msg = "") {
+  const pkt = { cmd, billno: makeBillNo(), target: 1, source: 33, msg: msg || cmd, data: data ?? {} };
+  if (["EVENT_ID_CARD", "EVENT_PASSPORT", "EVENT_FINGERPRINT", "EVENT_IRIS", "EVENT_FACE_VERIFY", "EVENT_FACE_RECOGNITION", "EVENT_FACE_CAPTURE", "EVENT_QR_CODE", "EVENT_AREA_PERSON_COUNT"].includes(cmd)) {
+    pkt.status = "success";
+  }
+  if (bridgeConnected()) {
+    ws.send(JSON.stringify({ action: "ev_event", layout: gateState.layout, packet: pkt }));
+  } else {
+    appendLog("EV → IPC (本地)", cmd, pkt, true);
+    applyLocalEvFallback(pkt);
+  }
+}
+
+function applyLocalIpcFallback(pkt) {
+  const { cmd, data } = pkt;
+  if (cmd === "OPEN_DOOR") {
+    (Array.isArray(data) ? data : [data]).forEach(d => {
+      const door = gateState.doors[d.door];
+      if (!door) return;
+      if (gateState.layout === "single") {
+        door.close_blocked = d.status === 0 && door.status === 1 && gateState.alarm.safety_zone_a;
+        if (door.close_blocked) return;
+      }
+      door.status = d.status;
+      door.direct = d.direct;
+    });
+  } else if (cmd === "QUERY_DOOR_STATUS") {
+    const doors = Object.values(gateState.doors).map(({ door, status, direct }) => ({ door, status, direct }));
+    appendLog("EV → IPC (本地)", cmd, { cmd, billno: pkt.billno, target: 1, source: 33, data: doors }, true);
+  } else if (cmd === "SET_LED_STATUS") {
+    (Array.isArray(data) ? data : [data]).forEach(l => {
+      if (gateState.leds[l.led] !== undefined) gateState.leds[l.led] = l.status;
+    });
+  } else if (cmd === "SET_PASS_MODEL" && data) {
+    Object.assign(gateState.pass_model, data);
+  } else if (cmd === "SET_PASS_DIRECT" && data) {
+    gateState.pass_direct = data.direct;
+  } else if (cmd === "PLAY_BUZZER" && data) {
+    playBuzzerSound(data.voice);
+  } else if (cmd === "START_FR") {
+    frPulseTimer = 2.0;
+  } else if (cmd === "CLEAR_ALARM") {
+    const occupied = gateState.layout === "single" && gateState.alarm.safety_zone_a;
+    gateState.alarm = { mantrap: false, break_in: false, safety_zone: occupied, safety_zone_a: occupied, safety_zone_b: false };
+  }
+  syncVisualFromState();
+}
+
+function applyLocalEvFallback(pkt) {
+  const { cmd, data } = pkt;
+  if (cmd === "EVENT_MANTRAP") gateState.alarm.mantrap = true;
+  if (cmd === "EVENT_BREAK_IN" || cmd === "EVENT_INTRUSION") gateState.alarm.break_in = true;
+  if (cmd === "EVENT_SAFETY_ZONE_OCCUPIED" || cmd === "EVENT_SAFETY_ZONE_CLEARED") {
+    const zone = data.door === 2 ? "safety_zone_b" : "safety_zone_a";
+    gateState.alarm[zone] = cmd === "EVENT_SAFETY_ZONE_OCCUPIED";
+    gateState.alarm.safety_zone = gateState.alarm.safety_zone_a || gateState.alarm.safety_zone_b;
+  }
+  if (cmd === "EVENT_CLEAN") { gateState.alarm.mantrap = false; gateState.alarm.break_in = false; }
+  if (cmd === "EVENT_COUNT_SYNC" && data) gateState.counts[data.doorId] = data;
+  if (cmd === "EVENT_AREA_PERSON_COUNT" && Array.isArray(data)) {
+    data.forEach(x => { if (x.area === 1) gateState.counts.area1 = x.count; if (x.area === 2) gateState.counts.area2 = x.count; });
+  }
+  syncVisualFromState();
+}
+
+/* =====================================================================
+ * 2. Web Audio API 9 组蜂鸣器声效合成器 (0 ~ 8)
+ * ===================================================================== */
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function playTone(ctx, freq, startOffset, duration, type = "sine", gainVal = 0.16) {
+  const t = ctx.currentTime + startOffset;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  gain.gain.setValueAtTime(0.001, t);
+  gain.gain.exponentialRampToValueAtTime(gainVal, t + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + duration + 0.02);
+}
+
+function playBuzzerSound(voiceId) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const v = Number(voiceId) || 0;
+  if (v === 0) { // 叮咚门铃
+    playTone(ctx, 659.25, 0, 0.28, "sine", 0.18);
+    playTone(ctx, 523.25, 0.24, 0.45, "sine", 0.18);
+  } else if (v === 1) { // 卟卟报错
+    playTone(ctx, 190, 0, 0.14, "sawtooth", 0.12);
+    playTone(ctx, 165, 0.18, 0.2, "sawtooth", 0.12);
+  } else if (v === 2) { // 叮 电梯到达
+    playTone(ctx, 880, 0, 0.55, "triangle", 0.2);
+  } else if (v === 3) { // 操作成功
+    playTone(ctx, 523.25, 0, 0.12, "triangle", 0.15);
+    playTone(ctx, 659.25, 0.10, 0.12, "triangle", 0.15);
+    playTone(ctx, 783.99, 0.20, 0.24, "triangle", 0.18);
+  } else if (v === 4) { // 操作失败
+    playTone(ctx, 392, 0, 0.16, "square", 0.1);
+    playTone(ctx, 311.13, 0.16, 0.28, "square", 0.1);
+  } else if (v === 5) { // 哔哔哔哔故障
+    for (let i = 0; i < 4; i++) playTone(ctx, 1100, i * 0.14, 0.08, "square", 0.1);
+  } else if (v === 6) { // 紧急警报
+    for (let i = 0; i < 3; i++) {
+      playTone(ctx, 920, i * 0.36, 0.16, "sawtooth", 0.13);
+      playTone(ctx, 620, i * 0.36 + 0.17, 0.16, "sawtooth", 0.13);
+    }
+  } else if (v === 7) { // 蜂鸣器滴滴
+    playTone(ctx, 2100, 0, 0.09, "square", 0.09);
+    playTone(ctx, 2100, 0.14, 0.09, "square", 0.09);
+  } else { // 8 防盗报警
+    for (let i = 0; i < 5; i++) playTone(ctx, i % 2 === 0 ? 1350 : 980, i * 0.13, 0.11, "sawtooth", 0.14);
+  }
+}
+
+/* =====================================================================
+ * 3. Three.js 3D eGate 通道实体建模与实时渲染
+ * ===================================================================== */
+const canvas = document.getElementById("canvas3d");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 100);
+
+// 轨道相机状态
+const camCtrl = {
+  theta: 0.72, phi: 1.02, radius: 7.4,
+  target: new THREE.Vector3(0, 0.75, 0),
+  dragging: false, button: 0, lx: 0, ly: 0
+};
+
+function updateCamera() {
+  camCtrl.phi = Math.max(0.22, Math.min(1.48, camCtrl.phi));
+  camCtrl.radius = Math.max(2.6, Math.min(16, camCtrl.radius));
+  const x = camCtrl.target.x + camCtrl.radius * Math.sin(camCtrl.phi) * Math.sin(camCtrl.theta);
+  const y = camCtrl.target.y + camCtrl.radius * Math.cos(camCtrl.phi);
+  const z = camCtrl.target.z + camCtrl.radius * Math.sin(camCtrl.phi) * Math.cos(camCtrl.theta);
+  camera.position.set(x, y, z);
+  camera.lookAt(camCtrl.target);
+}
+
+function setCameraPreset(preset) {
+  if (preset === "iso") { camCtrl.theta = 0.72; camCtrl.phi = 1.02; camCtrl.radius = 7.4; camCtrl.target.set(0, 0.75, 0); }
+  else if (preset === "frontA") { camCtrl.theta = 0.02; camCtrl.phi = 1.24; camCtrl.radius = 6.2; camCtrl.target.set(0, 0.75, 0.4); }
+  else if (preset === "top") { camCtrl.theta = 0.0; camCtrl.phi = 0.25; camCtrl.radius = 8.2; camCtrl.target.set(0, 0.4, 0); }
+  else if (preset === "fr") { camCtrl.theta = -0.58; camCtrl.phi = 1.15; camCtrl.radius = 4.2; camCtrl.target.set(0.15, 0.95, 0.1); }
+  updateCamera();
+}
+
+canvas.addEventListener("mousedown", e => {
+  camCtrl.dragging = true; camCtrl.button = e.button;
+  camCtrl.lx = e.clientX; camCtrl.ly = e.clientY;
+});
+window.addEventListener("mouseup", () => camCtrl.dragging = false);
+window.addEventListener("mousemove", e => {
+  if (!camCtrl.dragging) return;
+  const dx = e.clientX - camCtrl.lx, dy = e.clientY - camCtrl.ly;
+  camCtrl.lx = e.clientX; camCtrl.ly = e.clientY;
+  if (camCtrl.button === 0) {
+    camCtrl.theta -= dx * 0.007;
+    camCtrl.phi -= dy * 0.007;
+  } else if (camCtrl.button === 2) {
+    camCtrl.target.x -= dx * 0.006;
+    camCtrl.target.y += dy * 0.006;
+  }
+  updateCamera();
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  camCtrl.radius += e.deltaY * 0.004;
+  updateCamera();
+}, { passive: false });
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+// 灯光系统
+scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+dirLight.position.set(5, 9, 6);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+scene.add(dirLight);
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+rimLight.position.set(-5, 4, -5);
+scene.add(rimLight);
+
+// 地面与通道网格
+const floorGeo = new THREE.PlaneGeometry(14, 14);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.72, metalness: 0.25 });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const grid = new THREE.GridHelper(12, 24, 0x1e3a5f, 0x142238);
+grid.position.y = 0.002;
+scene.add(grid);
+
+const dualGateRoot = new THREE.Group();
+dualGateRoot.name = "dual-gate";
+scene.add(dualGateRoot);
+
+// 双门通道的三段传感器区域
+function makeZonePad(z, length, colorHex, opacity = 0.24) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: colorHex, emissiveIntensity: 0.25,
+    transparent: true, opacity, roughness: 0.5
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06, length), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, 0.006, z);
+  dualGateRoot.add(mesh);
+  return { mesh, mat };
+}
+const zoneSafetyA = makeZonePad(2.15, 0.88, 0x0284c7, 0.20);
+const zoneVerify  = makeZonePad(0.0,  2.45, 0x0ea5e9, 0.14);
+const zoneSafetyB = makeZonePad(-2.15,0.88, 0x0284c7, 0.20);
+
+// 两侧闸机主箱体 (左右 X = ±0.74)
+const cabinetMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.68, roughness: 0.32 });
+const topGlassMat = new THREE.MeshStandardMaterial({ color: 0x090f19, metalness: 0.85, roughness: 0.15 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 });
+const cabinets = new THREE.Group();
+dualGateRoot.add(cabinets);
+
+[-0.74, 0.74].forEach(x => {
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.98, 4.6), cabinetMat);
+  body.position.set(x, 0.49, 0);
+  body.castShadow = true; body.receiveShadow = true;
+  cabinets.add(body);
+
+  const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.04, 4.54), topGlassMat);
+  topPlate.position.set(x, 1.0, 0);
+  cabinets.add(topPlate);
+
+  // 前后银色防撞包角端盖
+  [2.32, -2.32].forEach(z => {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.98, 20), steelMat);
+    cap.position.set(x, 0.49, z);
+    cap.castShadow = true;
+    cabinets.add(cap);
+  });
+});
+
+// 外设硬件模型：护照/身份证读卡台 + 二维码 + 右侧立柱 FR 人脸识别屏
+const readerBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.34), steelMat);
+readerBox.position.set(0.74, 1.04, 0.75);
+dualGateRoot.add(readerBox);
+const readerGlowMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 0.8 });
+const readerGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.24), readerGlowMat);
+readerGlass.rotation.x = -Math.PI / 2;
+readerGlass.position.set(0.74, 1.072, 0.75);
+dualGateRoot.add(readerGlass);
+
+// FR 立柱屏幕 (位于右侧箱体核验区)
+const frPost = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.55, 16), steelMat);
+frPost.position.set(0.74, 1.28, -0.15);
+dualGateRoot.add(frPost);
+const frScreen = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.30, 0.04), cabinetMat);
+frScreen.position.set(0.74, 1.56, -0.15);
+frScreen.rotation.y = -0.35;
+dualGateRoot.add(frScreen);
+const frRingMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.4 });
+const frRing = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.012, 12, 28), frRingMat);
+frRing.position.set(0.73, 1.59, -0.125);
+frRing.rotation.y = -0.35;
+dualGateRoot.add(frRing);
+
+// 红外/雷达检测光束
+const irLines = [];
+[-1.1, 0.0, 1.1].forEach(z => {
+  const irMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.22 });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.16, 8), irMat);
+  beam.rotation.z = Math.PI / 2;
+  beam.position.set(0, 0.62, z);
+  dualGateRoot.add(beam);
+  irLines.push(beam);
+});
+
+// AB 双门透明翼门（每个门含左翼、右翼围绕立柱转轴旋转）
+const glassDoorMat = new THREE.MeshPhysicalMaterial({
+  color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.14,
+  transparent: true, opacity: 0.46, roughness: 0.12, metalness: 0.1
+});
+const doorEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.2 });
+
+function createDoubleSwingDoor(zPos) {
+  const leftPivot = new THREE.Group();
+  leftPivot.position.set(-0.56, 0, zPos);
+  const rightPivot = new THREE.Group();
+  rightPivot.position.set(0.56, 0, zPos);
+
+  const buildLeaf = (dirSign) => {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.05, 16), steelMat);
+    post.position.set(0, 0.525, 0);
+    g.add(post);
+
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.92, 0.025), glassDoorMat);
+    wing.position.set(dirSign * 0.275, 0.56, 0);
+    wing.castShadow = true;
+    g.add(wing);
+
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.03, 0.035), doorEdgeMat);
+    bar.position.set(dirSign * 0.275, 1.02, 0);
+    g.add(bar);
+    return g;
+  };
+
+  leftPivot.add(buildLeaf(1));
+  rightPivot.add(buildLeaf(-1));
+  dualGateRoot.add(leftPivot, rightPivot);
+  return { leftPivot, rightPivot, angle: 0, targetAngle: 0 };
+}
+
+const doorMeshes = {
+  1: createDoubleSwingDoor(1.65),  // Door A
+  2: createDoubleSwingDoor(-1.65)  // Door B
+};
+
+// 8 组 LED 灯组实体（组1-3,5-7双色；组4,8四色分段塔灯）
+const ledUnits = {};
+
+function makeLampMat(color) {
+  return new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: color, emissiveIntensity: 0.0 });
+}
+
+function createDualLed(id, x, y, z, w, h, d) {
+  const gMat = makeLampMat(0x10b981);
+  const rMat = makeLampMat(0xef4444);
+  const gMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.48, d), gMat);
+  gMesh.position.set(x, y + h * 0.25, z);
+  const rMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.48, d), rMat);
+  rMesh.position.set(x, y - h * 0.25, z);
+  dualGateRoot.add(gMesh, rMesh);
+  ledUnits[id] = { mats: { 1: gMat, 2: rMat } };
+}
+
+function createFourLedTower(id, x, y, z) {
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.24, 12), steelMat);
+  post.position.set(x, y - 0.12, z);
+  dualGateRoot.add(post);
+
+  const specs = [
+    { bit: 1, color: 0x10b981, dy: 0.11 }, // Green
+    { bit: 2, color: 0xef4444, dy: 0.06 }, // Red
+    { bit: 4, color: 0xf59e0b, dy: 0.01 }, // Yellow
+    { bit: 8, color: 0x3b82f6, dy: -0.04 } // Blue
+  ];
+  const mats = {};
+  specs.forEach(s => {
+    const m = makeLampMat(s.color);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.042, 20), m);
+    ring.position.set(x, y + s.dy, z);
+    dualGateRoot.add(ring);
+    mats[s.bit] = m;
+  });
+  ledUnits[id] = { mats };
+}
+
+createDualLed(1, -0.74, 0.72, 2.50, 0.16, 0.24, 0.04);  // LED 1: A门外端面
+createDualLed(2, -0.57, 0.88, 1.85, 0.03, 0.16, 0.34);  // LED 2: A门通道左侧灯带
+createDualLed(3, -0.57, 0.88, 0.20, 0.03, 0.10, 1.30);  // LED 3: 核验区左通道长灯带
+createFourLedTower(4, -0.74, 1.24, 0.45);               // LED 4: 中央四色主塔灯
+createDualLed(5, 0.57, 0.88, 0.20, 0.03, 0.10, 1.30);   // LED 5: 核验区右通道长灯带
+createDualLed(6, 0.57, 0.88, -1.85, 0.03, 0.16, 0.34);  // LED 6: B门通道右侧灯带
+createDualLed(7, 0.74, 0.72, -2.50, 0.16, 0.24, 0.04);  // LED 7: B门外端面
+createFourLedTower(8, -0.74, 1.24, -1.85);              // LED 8: B门四色主塔灯
+
+const gateModels = {
+  dual: {
+    root: dualGateRoot, doors: doorMeshes, leds: ledUnits,
+    safety: { 1: zoneSafetyA, 2: zoneSafetyB }, beams: irLines, verify: zoneVerify
+  },
+  single: createSingleGateModel(THREE)
+};
+gateModels.single.root.visible = false;
+scene.add(gateModels.single.root);
+
+function activeGateModel() {
+  return gateModels[gateState.layout];
+}
+
+// 3D 虚拟行人模型（按需显隐）
+function createPersonMesh(colorHex) {
+  const grp = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, metalness: 0.15 });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.85, 16), mat);
+  torso.position.y = 0.85;
+  torso.castShadow = true;
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.55, 14), mat);
+  legs.position.y = 0.28;
+  legs.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 16), mat);
+  head.position.y = 1.44;
+  head.castShadow = true;
+  grp.add(legs, torso, head);
+  grp.visible = false;
+  scene.add(grp);
+  return grp;
+}
+const walkerMain = createPersonMesh(0x38bdf8);
+const walkerIntruder = createPersonMesh(0xef4444);
+
+/* =====================================================================
+ * 4. 视觉状态同步 & HUD & 动画循环
+ * ===================================================================== */
+let frPulseTimer = 0;
+
+function syncLayoutButtons() {
+  const toggle = document.getElementById("gateLayoutToggle");
+  toggle.setAttribute("aria-busy", String(Boolean(requestedLayout)));
+  toggle.querySelectorAll("button").forEach(button => {
+    const selected = button.dataset.layout === gateState.layout;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+    button.disabled = Boolean(requestedLayout);
+  });
+  document.querySelectorAll("#tab-single-test button").forEach(button => {
+    button.disabled = Boolean(activeScenario || requestedLayout);
+  });
+}
+
+function syncGateLayout() {
+  if (appliedLayout === gateState.layout) return;
+  appliedLayout = gateState.layout;
+  const single = appliedLayout === "single";
+  stopScenario();
+  setSingleTestResult("选择一项测试。");
+  document.querySelectorAll("[data-dual-only]").forEach(el => { el.hidden = single; });
+  document.querySelectorAll("[data-single-only]").forEach(el => { el.hidden = !single; });
+  selectPanel(single ? "single-test" : "walk");
+
+  const layoutLabels = {
+    hudDoorALabel: ["DOOR 1", "DOOR A (1)"],
+    hudCntALabel: ["1 号门 进 / 出", "A 进 / 出"],
+    frontViewBtn: ["正视闸门", "正视 A 门"],
+    manualEntryBtn: ["📍 入口侧", "📍 A 门外"],
+    manualExitBtn: ["📍 通行侧", "📍 B 门外"],
+    manualRestartBtn: ["放到入口侧重试", "放到 A 门外重试"],
+    manualEventHint: ["穿过 1 号门后上报通行计数，同时上报安全区占用和清空。", "进出安全区与核验区时会上报对应事件。"],
+    doorControlTitle: ["1 号门开关控制 (OPEN_DOOR)", "AB 双门开关控制 (OPEN_DOOR)"],
+    openPrimaryDoorBtn: ["开 1 号门 (OPEN)", "开 A 门 (OPEN A)"],
+    closePrimaryDoorBtn: ["关 1 号门 (CLOSE)", "关 A 门 (CLOSE A)"],
+    ledControlTitle: ["1 号门 LED 灯位调试", "8 组 LED 灯位掩码精确调试"]
+  };
+  for (const [id, labels] of Object.entries(layoutLabels)) {
+    document.getElementById(id).textContent = labels[single ? 0 : 1];
+  }
+
+  for (const [layout, model] of Object.entries(gateModels)) model.root.visible = layout === appliedLayout;
+  for (const door of Object.values(activeGateModel().doors)) {
+    door.angle = door.leftPivot.rotation.y = door.rightPivot.rotation.y = 0;
+  }
+  frPulseTimer = 0;
+  const ledSelect = document.getElementById("selLedGroup");
+  for (const option of ledSelect.options) option.disabled = option.hidden = single && Number(option.value) > 2;
+  if (ledSelect.selectedOptions[0]?.disabled) ledSelect.value = "1";
+  refreshLedColorOpts();
+  setCameraPreset("iso");
+  if (manualCtrl.enabled) {
+    manualCtrl.inSafeA = false;
+    toggleManualMode(false);
+  }
+}
+
+function syncVisualFromState() {
+  syncGateLayout();
+  syncLayoutButtons();
+  const model = activeGateModel();
+  // 门目标开合角度
+  for (const [id, mesh] of Object.entries(model.doors)) {
+    const d = gateState.doors[String(id)];
+    if (d?.status === 1) {
+      // direct 1 = Forward (-Z), 2 = Reverse (+Z)
+      mesh.targetAngle = d.direct === 2 ? -1.46 : 1.46;
+    } else {
+      mesh.targetAngle = 0;
+    }
+  }
+
+  // 8 组 LED 按 bit 掩码点亮
+  const legendItems = [];
+  for (const [i, status] of Object.entries(gateState.leds)) {
+    const val = Number(status || 0);
+    const unit = model.leds[i];
+    if (unit) {
+      Object.entries(unit.mats).forEach(([bit, mat]) => {
+        const on = (val & Number(bit)) !== 0;
+        mat.emissiveIntensity = on ? 2.4 : 0.0;
+        mat.color.setHex(on ? mat.emissive.getHex() : 0x1e293b);
+      });
+    }
+    let swatch = "#334155";
+    if (val === 1) swatch = "#10b981";
+    else if (val === 2) swatch = "#ef4444";
+    else if (val === 3) swatch = "linear-gradient(90deg,#10b981,#ef4444)";
+    else if (val === 4) swatch = "#f59e0b";
+    else if (val === 5) swatch = "linear-gradient(90deg,#10b981,#f59e0b)";
+    else if (val === 8) swatch = "#3b82f6";
+    else if (val > 0) swatch = "conic-gradient(#10b981,#ef4444,#f59e0b,#3b82f6)";
+    legendItems.push(`<span class="led-dot"><span class="dot-swatch" style="background:${swatch}"></span>L${i}:${val}</span>`);
+  }
+  document.getElementById("ledLegend").innerHTML = `<span style="color:var(--text-dim)">LED:</span>` + legendItems.join("");
+
+  // 安全区/报警区地面颜色
+  const isAlarm = gateState.alarm.mantrap || gateState.alarm.break_in;
+  for (const [door, { mat }] of Object.entries(model.safety)) {
+    const aSide = door === "1";
+    const occupied = gateState.alarm[aSide ? "safety_zone_a" : "safety_zone_b"] ||
+      (manualCtrl.enabled && (aSide ? manualCtrl.inSafeA : manualCtrl.inSafeB));
+    const color = occupied ? 0xf59e0b : 0x0284c7;
+    mat.color.setHex(color);
+    mat.emissive.setHex(color);
+    mat.opacity = occupied ? 0.55 : 0.20;
+  }
+  if (model.verify) {
+    const { mat } = model.verify;
+    const color = isAlarm ? 0xef4444 : 0x0ea5e9;
+    mat.color.setHex(color);
+    mat.emissive.setHex(color);
+    mat.opacity = isAlarm ? 0.42 : 0.14;
+  }
+
+  // 更新左上角 HUD
+  const dA = gateState.doors["1"], dB = gateState.doors["2"];
+  const elA = document.getElementById("hudDoorA");
+  const elB = document.getElementById("hudDoorB");
+  elA.textContent = dA.status === 1 ? `开启(${dA.direct === 2 ? "反" : "正"})${dA.close_blocked ? " · 防夹" : ""}` : "关闭";
+  elA.className = "hud-v" + (dA.status === 1 ? " open" : "");
+  elB.textContent = dB?.status === 1 ? `开启(${dB.direct === 2 ? "反" : "正"})` : "关闭";
+  elB.className = "hud-v" + (dB?.status === 1 ? " open" : "");
+
+  const dirLabels = { 1: "进站 (1)", 2: "出站 (2)", 3: "双向 (3)" };
+  document.getElementById("hudDirect").textContent = dirLabels[gateState.pass_direct] || gateState.pass_direct;
+
+  const pm = gateState.pass_model;
+  const mMap = { 1: "Normal", 2: "Cardless" };
+  const fMap = { 1: "NoFR", 2: "1:1", 3: "POTD", 4: "FreeIn", 5: "FreeOut" };
+  document.getElementById("hudMode").textContent = `${mMap[pm.enter_mode] || pm.enter_mode} / ${fMap[pm.fr_mode] || pm.fr_mode}`;
+
+  const c1 = gateState.counts["1"], c2 = gateState.counts["2"];
+  document.getElementById("hudCntA").textContent = `${c1.enterTotal} / ${c1.leaveTotal}`;
+  document.getElementById("hudCntB").textContent = c2 ? `${c2.enterTotal} / ${c2.leaveTotal}` : "";
+  document.getElementById("hudAreaCnt").textContent = `${gateState.counts.area1} / ${gateState.counts.area2}`;
+
+  const elAlarm = document.getElementById("hudAlarm");
+  const alarmTexts = [];
+  if (gateState.alarm.mantrap) alarmTexts.push("尾随");
+  if (gateState.alarm.break_in) alarmTexts.push("闯入");
+  if (gateState.alarm.safety_zone) alarmTexts.push("防夹");
+  elAlarm.textContent = alarmTexts.length ? alarmTexts.join("+") : "正常";
+  elAlarm.className = "hud-v" + (alarmTexts.length ? " alarm" : "");
+}
+
+function resizeCanvas() {
+  const wrap = document.getElementById("viewportWrap");
+  const w = wrap.clientWidth, h = wrap.clientHeight || 400;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resizeCanvas);
+
+/* =====================================================================
+ * 5. 3D 虚拟行人演练引擎（按物理时间轴触发真实协议报文）
+ * ===================================================================== */
+let activeScenario = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function stopScenario() {
+  activeScenario = null;
+  walkerMain.visible = walkerIntruder.visible = false;
+  for (const id of ["walkStatus", "singleTestStatus"]) {
+    const status = document.getElementById(id);
+    status.textContent = "空闲";
+    status.style.color = "var(--text-dim)";
+  }
+  syncLayoutButtons();
+}
+
+function setSingleTestResult(message, state = "idle") {
+  const result = document.getElementById("singleTestResult");
+  result.textContent = message;
+  result.dataset.state = state;
+}
+
+function reportSinglePass(entering) {
+  const counts = { ...gateState.counts["1"] };
+  counts[entering ? "enterTotal" : "leaveTotal"] += 1;
+  gateState.counts["1"] = counts;
+  sendEvEvent("EVENT_COUNT_SYNC", counts);
+}
+
+async function waitForSingleState(check, wait, message) {
+  const deadline = performance.now() + 2000;
+  while (!check()) {
+    if (performance.now() >= deadline) throw new Error(message);
+    await wait(40);
+  }
+}
+
+let cachedPrioJwt = { token: "", expMs: 0 };
+
+function updatePrioTicketsUi(ticketsMap) {
+  const sel = document.getElementById("selSinglePasscode");
+  if (!sel || !ticketsMap) return;
+  const prev = sel.value;
+  sel.innerHTML = Object.values(ticketsMap).map(t =>
+    `<option value="${t.passcode}">${t.passcode} · ${t.redeem_status} (${t.redeem_type})</option>`
+  ).join("");
+  if (prev && ticketsMap[prev]) sel.value = prev;
+}
+
+async function resetPrioTickets() {
+  if (!location.host) return;
+  try {
+    const r = await fetch("/api/prioticket/reset", { method: "POST" });
+    if (r.ok) {
+      const data = await r.json();
+      setSingleTestResult("已重置后端 PrioTicket 测试票库为初始状态。", "passed");
+      if (data.tickets) updatePrioTicketsUi(data.tickets);
+    }
+  } catch (e) { console.error(e); }
+}
+
+async function ensureSimPrioJwt() {
+  if (cachedPrioJwt.token && Date.now() < cachedPrioJwt.expMs - 60000) {
+    return cachedPrioJwt.token;
+  }
+  const resp = await fetch("/v3.2/supplier/oauth2/token", {
+    method: "POST",
+    headers: {
+      Authorization: "Basic " + btoa("SIM_UI:SIM_SECRET"),
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: "grant_type=client_credentials"
+  });
+  if (!resp.ok) throw new Error(`Prio V3.2 Token 获取失败 (HTTP ${resp.status})`);
+  const data = await resp.json();
+  cachedPrioJwt = {
+    token: data.access_token,
+    expMs: Date.now() + Number(data.expires_in || 3600) * 1000
+  };
+  return cachedPrioJwt.token;
+}
+
+async function callSimPrioRedeem(passcode, forceEntry) {
+  if (!location.host) {
+    return { redeem_status: passcode === "3001460712961666" ? "EXPIRED" : "REDEEMED", passcode };
+  }
+  const token = await ensureSimPrioJwt();
+  const resp = await fetch("/v3.2/supplier/redemption", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    body: JSON.stringify({
+      api_version: "3.2",
+      data: {
+        kind: "redemption",
+        redemption: {
+          passcode,
+          user_id: "SINGLE_GATE_01",
+          force_entry: Boolean(forceEntry),
+          group_checkin: false,
+          transaction_reference: makeBillNo(),
+          location: { location_id: "GATE_A1" }
+        }
+      }
+    })
+  });
+  const body = await resp.json();
+  if (!resp.ok) throw new Error(body.error_description || body.error || `HTTP ${resp.status}`);
+  return body.data.passcode;
+}
+
+async function runSinglePass(type, animateWalk, wait, status) {
+  const entering = type !== "exit";
+  const side = entering ? 1 : -1;
+  const direct = entering ? 1 : 2;
+  const count = entering ? "enterTotal" : "leaveTotal";
+  const before = gateState.counts["1"][count];
+  status.textContent = entering ? "单门入闸 · 门前扫码" : "单门出闸 · 开门准备";
+  walkerMain.position.set(0, 0, side * 2.65);
+  await animateWalk(walkerMain, side * 2.65, side * 0.85, 780);
+  if (entering) {
+    let targetCode = "3001460712961757";
+    let forceEntry = false;
+    if (type === "deny") {
+      targetCode = "3001460712961666";
+    } else if (type === "prio-selected") {
+      targetCode = document.getElementById("selSinglePasscode")?.value || "3001460712961757";
+      forceEntry = Boolean(document.getElementById("chkForceEntry")?.checked);
+    } else if (type === "enter" && location.host) {
+      // 快捷“核销通过”演练前确保演示票处于未用态，依然真实走完整 HTTP OAuth2 + POST /redemption
+      const selOpt = document.querySelector(`#selSinglePasscode option[value="${targetCode}"]`);
+      if (selOpt && !selOpt.textContent.includes("PENDING")) await resetPrioTickets();
+    }
+
+    const redeemModel = await callSimPrioRedeem(targetCode, forceEntry);
+    const redeemStatus = redeemModel.redeem_status;
+    if (!["REDEEMED", "CHARGED", "CHECKED_IN", "CHECKED_OUT"].includes(redeemStatus)) {
+      status.textContent = `核销拒绝 (${redeemStatus}) · 等待离开`;
+      sendIpcCmd("SET_LED_STATUS", [{ led: 1, status: 2 }]);
+      playBuzzerSound(4);
+      await animateWalk(walkerMain, 0.85, 2.65, 760);
+      if (gateState.doors["1"].status !== 0 || gateState.counts["1"][count] !== before) {
+        throw new Error("拒绝放行后门状态或通行计数发生变化");
+      }
+      sendIpcCmd("SET_LED_STATUS", [{ led: 1, status: 1 }]);
+      return `PrioTicket V3.2 返回 ${redeemStatus}（拒绝入园），1 号门保持关闭，计数不变。`;
+    }
+    status.textContent = `V3.2 核销成功 (${redeemStatus}) · 开门`;
+    await wait(350);
+  }
+
+  sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 1, direct }], "Open Door 1");
+  await waitForSingleState(() => gateState.doors["1"].status === 1, wait, "1 号门未确认开启");
+  sendIpcCmd("SET_LED_STATUS", [{ led: 1, status: 1 }, { led: 2, status: 1 }]);
+  playBuzzerSound(3);
+  await wait(325);
+  status.textContent = "单门通行 · 安全区占用";
+  sendEvEvent("EVENT_SAFETY_ZONE_OCCUPIED", { door: 1, zone: 1 });
+  await animateWalk(walkerMain, side * 0.85, -side * 0.85, 1000);
+  sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 1, zone: 1 });
+  reportSinglePass(entering);
+  sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 0, direct }], "Close Door 1");
+  await waitForSingleState(() => gateState.doors["1"].status === 0, wait, "1 号门未确认关闭");
+  if (gateState.counts["1"][count] !== before + 1) throw new Error("通行计数不正确");
+  sendIpcCmd("SET_LED_STATUS", [{ led: 1, status: 1 }, { led: 2, status: 0 }]);
+  status.textContent = "单门通行完成";
+  await animateWalk(walkerMain, -side * 0.85, -side * 2.65, 780);
+  return entering ? "核销通过，1 号门完成开关，入闸计数 +1。" : "1 号门反向开关，出闸计数 +1。";
+}
+
+async function runSingleSafetyTest(wait, status) {
+  const command = (doorStatus, message) =>
+    sendIpcCmd("OPEN_DOOR", [{ door: 1, status: doorStatus, direct: 1 }], message);
+  command(1, "Safety test: open door 1");
+  await waitForSingleState(() => gateState.doors["1"].status === 1, wait, "1 号门未确认开启");
+
+  status.textContent = "安全区占用 · 尝试关门";
+  walkerMain.position.set(0, 0, 0.24);
+  walkerMain.visible = true;
+  sendEvEvent("EVENT_SAFETY_ZONE_OCCUPIED", { door: 1, zone: 1 });
+  await waitForSingleState(() => gateState.alarm.safety_zone_a, wait, "安全区占用未确认");
+  command(0, "Safety test: request close while occupied");
+  await waitForSingleState(() => gateState.doors["1"].close_blocked && gateState.doors["1"].status === 1, wait,
+    "未收到占用时保持开启的确认");
+  await wait(650);
+
+  status.textContent = "安全区清空 · 关门";
+  walkerMain.visible = false;
+  sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 1, zone: 1 });
+  await waitForSingleState(() => !gateState.alarm.safety_zone_a, wait, "安全区清空未确认");
+  command(0, "Safety test: close after clear");
+  await waitForSingleState(() => gateState.doors["1"].status === 0, wait, "清空后 1 号门未确认关闭");
+  return "安全区占用时保持开启，清空后关门成功。";
+}
+
+async function runScenario(type) {
+  const single = gateState.layout === "single";
+  if (activeScenario || requestedLayout) return;
+  if (!(single ? ["enter", "exit", "deny", "safety", "prio-selected"] : ["enter", "exit", "mantrap", "break_in"]).includes(type)) return;
+  if (manualCtrl.enabled) toggleManualMode(false);
+  const scenario = {};
+  activeScenario = scenario;
+  syncLayoutButtons();
+  const stEl = document.getElementById(single ? "singleTestStatus" : "walkStatus");
+  stEl.style.color = "#34d399";
+
+  const abort = () => new DOMException("演练已结束", "AbortError");
+  const wait = async ms => {
+    await sleep(ms);
+    if (activeScenario !== scenario) throw abort();
+  };
+  const animateWalk = (mesh, fromZ, toZ, durationMs, jumpHeight = 0) => new Promise((resolve, reject) => {
+    mesh.visible = true;
+    const t0 = performance.now();
+    function step(now) {
+      if (activeScenario !== scenario) return reject(abort());
+      const p = Math.min(1, (now - t0) / durationMs);
+      mesh.position.z = fromZ + (toZ - fromZ) * p;
+      mesh.position.y = jumpHeight > 0 ? Math.sin(p * Math.PI) * jumpHeight : 0;
+      if (p < 1) requestAnimationFrame(step);
+      else resolve();
+    }
+    requestAnimationFrame(step);
+  });
+
+  try {
+    if (single) {
+      if (gateState.doors["1"].status !== 0 || gateState.alarm.safety_zone_a) {
+        throw new Error("请先关门并清空安全区，再启动单门测试");
+      }
+      setSingleTestResult("正在执行测试…", "running");
+      const result = type === "safety" ? await runSingleSafetyTest(wait, stEl) : await runSinglePass(type, animateWalk, wait, stEl);
+      setSingleTestResult(result, "passed");
+    } else if (type === "enter") {
+      stEl.textContent = "演练中: 正常入闸 A→B";
+      walkerMain.position.set(0, 0, 3.2);
+      await animateWalk(walkerMain, 3.2, 2.15, 700);
+      simQr();
+      sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 1, direct: 1, fr_mode: 2 }], "Open A");
+      sendIpcCmd("SET_LED_STATUS", [{ led: 1, status: 1 }, { led: 2, status: 1 }, { led: 4, status: 1 }]);
+      playBuzzerSound(3);
+      await wait(350);
+
+      sendEvEvent("EVENT_SAFETY_ZONE_OCCUPIED", { door: 1, zone: 1 });
+      await animateWalk(walkerMain, 2.15, 0.1, 1000);
+      sendEvEvent("EVENT_ENTER", { door: 1 });
+      await wait(450);
+      sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 1, zone: 1 });
+      sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 0, direct: 1, fr_mode: 1 }], "Close A");
+      frPulseTimer = 1.4;
+      simFaceVerify();
+      await wait(750);
+
+      sendIpcCmd("OPEN_DOOR", [{ door: 2, status: 1, direct: 1, fr_mode: 1 }], "Open B");
+      sendIpcCmd("SET_LED_STATUS", [{ led: 6, status: 1 }, { led: 7, status: 1 }]);
+      playBuzzerSound(3);
+      await wait(300);
+
+      sendEvEvent("EVENT_SAFETY_ZONE_OCCUPIED", { door: 2, zone: 1 });
+      await animateWalk(walkerMain, 0.1, -3.1, 1300);
+      sendEvEvent("EVENT_EXIT", { door: 2 });
+      sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 2, zone: 1 });
+      sendEvEvent("EVENT_CLEAN", {});
+      gateState.counts["1"].enterTotal += 1;
+      gateState.counts.area2 += 1;
+      sendEvEvent("EVENT_COUNT_SYNC", { doorId: 1, enterTotal: gateState.counts["1"].enterTotal, leaveTotal: gateState.counts["1"].leaveTotal });
+      sendEvEvent("EVENT_AREA_PERSON_COUNT", [{ area: 1, count: gateState.counts.area1 }, { area: 2, count: gateState.counts.area2 }]);
+      sendIpcCmd("OPEN_DOOR", [{ door: 2, status: 0, direct: 1, fr_mode: 1 }], "Close B");
+      sendIpcCmd("SET_LED_STATUS", [{ led: 1, status: 1 }, { led: 2, status: 0 }, { led: 4, status: 0 }, { led: 6, status: 0 }, { led: 7, status: 2 }]);
+      walkerMain.visible = false;
+    }
+    else if (type === "exit") {
+      stEl.textContent = "演练中: 正常出闸 B→A";
+      walkerMain.position.set(0, 0, -3.2);
+      await animateWalk(walkerMain, -3.2, -2.15, 700);
+      sendIpcCmd("OPEN_DOOR", [{ door: 2, status: 1, direct: 2, fr_mode: 1 }], "Open B Reverse");
+      sendIpcCmd("SET_LED_STATUS", [{ led: 7, status: 1 }, { led: 6, status: 1 }, { led: 8, status: 1 }]);
+      playBuzzerSound(3);
+      await wait(350);
+
+      sendEvEvent("EVENT_SAFETY_ZONE_OCCUPIED", { door: 2, zone: 1 });
+      await animateWalk(walkerMain, -2.15, 0.0, 1000);
+      sendEvEvent("EVENT_ENTER", { door: 2 });
+      sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 2, zone: 1 });
+      sendIpcCmd("OPEN_DOOR", [{ door: 2, status: 0, direct: 2, fr_mode: 1 }], "Close B");
+      await wait(500);
+
+      sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 1, direct: 2, fr_mode: 1 }], "Open A Reverse");
+      playBuzzerSound(3);
+      await wait(300);
+
+      sendEvEvent("EVENT_SAFETY_ZONE_OCCUPIED", { door: 1, zone: 1 });
+      await animateWalk(walkerMain, 0.0, 3.2, 1300);
+      sendEvEvent("EVENT_EXIT", { door: 1 });
+      sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 1, zone: 1 });
+      sendEvEvent("EVENT_CLEAN", {});
+      gateState.counts["2"].leaveTotal += 1;
+      sendEvEvent("EVENT_COUNT_SYNC", { doorId: 2, enterTotal: gateState.counts["2"].enterTotal, leaveTotal: gateState.counts["2"].leaveTotal });
+      sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 0, direct: 2, fr_mode: 1 }], "Close A");
+      sendIpcCmd("SET_LED_STATUS", [{ led: 1, status: 1 }, { led: 6, status: 0 }, { led: 7, status: 2 }, { led: 8, status: 0 }]);
+      walkerMain.visible = false;
+    }
+    else if (type === "mantrap") {
+      stEl.textContent = "报警演练: 尾随闯入";
+      stEl.style.color = "#f87171";
+      walkerMain.position.set(-0.14, 0, 3.0);
+      walkerIntruder.position.set(0.14, 0, 3.55);
+      sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 1, direct: 1, fr_mode: 1 }], "Open A");
+      await Promise.all([
+        animateWalk(walkerMain, 3.0, 0.25, 1100),
+        animateWalk(walkerIntruder, 3.55, 0.65, 1150)
+      ]);
+      sendEvEvent("EVENT_MANTRAP", {});
+      sendIpcCmd("SET_LED_STATUS", [{ led: 4, status: 2 }, { led: 8, status: 2 }, { led: 1, status: 2 }]);
+      playBuzzerSound(6);
+      await wait(1600);
+      walkerMain.visible = false;
+      walkerIntruder.visible = false;
+    }
+    else if (type === "break_in") {
+      stEl.textContent = "报警演练: 翻越门扇";
+      stEl.style.color = "#f87171";
+      sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 0, direct: 1 }, { door: 2, status: 0, direct: 1 }], "Close All");
+      walkerIntruder.position.set(0, 0, 2.7);
+      await animateWalk(walkerIntruder, 2.7, 0.4, 950, 1.28);
+      sendEvEvent("EVENT_BREAK_IN", {});
+      sendEvEvent("EVENT_INTRUSION", {});
+      sendIpcCmd("SET_LED_STATUS", [{ led: 4, status: 15 }, { led: 8, status: 15 }, { led: 1, status: 2 }]);
+      playBuzzerSound(8);
+      await wait(1500);
+      walkerIntruder.visible = false;
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      if (!single) throw error;
+      setSingleTestResult(error.message, "failed");
+    }
+  } finally {
+    if (activeScenario === scenario) stopScenario();
+  }
+}
+
+function triggerSafetyZone(occupied) {
+  if (activeScenario || requestedLayout) return;
+  if (occupied) {
+    walkerMain.position.set(0, 0, 2.15);
+    walkerMain.visible = true;
+    sendEvEvent("EVENT_SAFETY_ZONE_OCCUPIED", { door: 1, zone: 1 });
+    sendIpcCmd("OPEN_DOOR", [{ door: 1, status: 1, direct: 1, fr_mode: 1 }], "Safety Hold Open");
+    playBuzzerSound(7);
+  } else {
+    walkerMain.visible = false;
+    sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 1, zone: 1 });
+  }
+}
+
+/* =====================================================================
+ * 6. 控台指令 & 外设模拟事件构造器
+ * ===================================================================== */
+function sendDoor(door, status) {
+  if (!gateState.doors[door]) return;
+  sendIpcCmd("OPEN_DOOR", [{
+    door, status,
+    direct: Number(document.getElementById("selDoorDir").value),
+    fr_mode: gateState.layout === "single" ? 1 : Number(document.getElementById("selDoorFr").value)
+  }], status ? "OPEN" : "CLOSE");
+}
+
+function sendPassModel() {
+  sendIpcCmd("SET_PASS_MODEL", {
+    enter_mode: Number(document.getElementById("selEnterMode").value),
+    fr_mode: Number(document.getElementById("selEnterFr").value),
+    exit_mode: Number(document.getElementById("selExitMode").value),
+    exit_fr_mode: Number(document.getElementById("selExitFr").value)
+  }, "Set Pass Model");
+}
+
+function refreshLedColorOpts() {
+  const g = Number(document.getElementById("selLedGroup").value);
+  const sel = document.getElementById("selLedMask");
+  const opts = (g === 4 || g === 8)
+    ? [[0,"0 - Off 灭"],[1,"1 - Green 绿"],[2,"2 - Red 红"],[4,"4 - Yellow 黄"],[8,"8 - Blue 蓝"],[5,"5 - 绿+黄"],[3,"3 - 绿+红"],[15,"15 - 四色全亮"]]
+    : [[0,"0 - Off 灭"],[1,"1 - Green 绿"],[2,"2 - Red 红"],[3,"3 - Green+Red 双亮"]];
+  sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+}
+
+function sendSingleLed() {
+  sendIpcCmd("SET_LED_STATUS", [{
+    led: Number(document.getElementById("selLedGroup").value),
+    status: Number(document.getElementById("selLedMask").value)
+  }], "Set LED Status");
+}
+
+function sendAllLedTest() {
+  sendIpcCmd("SET_LED_STATUS", [
+    { led: 1, status: 1 }, { led: 2, status: 1 }, { led: 3, status: 3 }, { led: 4, status: 15 },
+    { led: 5, status: 3 }, { led: 6, status: 2 }, { led: 7, status: 2 }, { led: 8, status: 15 }
+  ].filter(({ led }) => led in gateState.leds), "Set All LED");
+}
+
+function incAreaCount() {
+  gateState.counts.area1 += 1;
+  sendEvEvent("EVENT_AREA_PERSON_COUNT", [
+    { area: 1, count: gateState.counts.area1 },
+    { area: 2, count: gateState.counts.area2 }
+  ], "Area Person Count");
+}
+
+const simIdCard = () => sendEvEvent("EVENT_ID_CARD", {
+  name: "张三", sex: "男", nation: "汉", birth: "19900101",
+  address: "北京市朝阳区模拟路88号", id_number: "110101199001011234",
+  valid_from: "20150101", valid_to: "20350101", photo_base64: "/9j/4AAQSkZJRgABAQ..."
+}, "Read ID Card");
+
+const simPassport = () => sendEvEvent("EVENT_PASSPORT", {
+  mrz: { line1: "P<CHNLIXIAOMING<<ZHANG<<<<<<<<<<<<<<<<<<", line2: "E12345678CHN7901015M2403267<<<<<<<<<<<<<<04" },
+  parsed_mrz: { document_type: "P", issuing_country: "CHN", surname: "ZHANG", given_names: "XIAOMING", document_number: "E12345678", nationality: "CHN", date_of_birth: "1979-01-01", sex: "M", expiry_date: "2024-03-26", personal_number: "" },
+  photo_base64: "/9j/4AAQSkZJRgABAQ..."
+}, "Read Passport");
+
+const simQr = () => {
+  const code = document.getElementById("selSinglePasscode")?.value || "SG20261202";
+  sendEvEvent("EVENT_QR_CODE", { qr_code_content: `https://egate.example.sg/pass?passcode=${code}` }, "Scan QR Code");
+};
+const simFingerprint = () => sendEvEvent("EVENT_FINGERPRINT", [{ quality_score: 88, fingerprint_image_base64: "UkVDMQAAAAD...", finger_position: "RIGHT_INDEX" }], "Capture Fingerprint");
+const simIris = () => sendEvEvent("EVENT_IRIS", [{ eye_side: "RIGHT", quality_score: 94, iris_image_base64: "/9j/4AAQ..." }, { eye_side: "LEFT", quality_score: 93, iris_image_base64: "/9j/4AAQ..." }], "Capture Iris");
+const simFaceVerify = () => { frPulseTimer = 1.6; sendEvEvent("EVENT_FACE_VERIFY", { live_face_image_base64: "/9j/4AAQ...", quality_score: 95, liveness_score: 0.98, similarity_score: 0.93, face_data_base64: "BAMFBAUG..." }, "Face Verify"); };
+const simFaceRecog = () => { frPulseTimer = 1.6; sendEvEvent("EVENT_FACE_RECOGNITION", [{ live_face_image_base64: "/9j/4AAQ...", quality_score: 94, liveness_score: 0.98, similarity_score: 0.92, user_id: "1234567890", user_name: "张三" }], "Face Recognition"); };
+const simFaceCapture = () => { frPulseTimer = 1.2; sendEvEvent("EVENT_FACE_CAPTURE", { live_face_image_base64: "/9j/4AAQ...", quality_score: 94, liveness_score: 0.98 }, "Face Capture"); };
+
+/* =====================================================================
+ * 6.5 手动控制 3D 小人模式（键盘 W/S/A/D/方向键/Space + 屏幕按钮）
+ * ===================================================================== */
+const manualCtrl = {
+  enabled: false,
+  x: 0, y: 0, z: 3.1, vy: 0,
+  keys: { forward: false, backward: false, left: false, right: false },
+  inSafeA: false, inSafeB: false, inVerify: false, enteredFromDoor: 0,
+  blockedMsg: ""
+};
+
+function syncManualUI() {
+  const topBtn = document.getElementById("manualTopBtn");
+  const panelBtn = document.getElementById("manualPanelBtn");
+  const badge = document.getElementById("manualBadge");
+  const dock = document.getElementById("manualDock");
+
+  topBtn.textContent = manualCtrl.enabled ? "🎮 控制小人: 开" : "🎮 控制小人: 关";
+  topBtn.classList.toggle("active", manualCtrl.enabled);
+  panelBtn.textContent = manualCtrl.enabled ? "退出手动控制模式" : "开启手动控制模式";
+  panelBtn.classList.toggle("danger", manualCtrl.enabled);
+  panelBtn.classList.toggle("primary", !manualCtrl.enabled);
+  badge.textContent = manualCtrl.enabled ? "已开启 (W/S控制)" : "未启用";
+  badge.style.color = manualCtrl.enabled ? "#34d399" : "var(--text-dim)";
+  dock.classList.toggle("visible", manualCtrl.enabled);
+
+  if (manualCtrl.enabled) {
+    let zoneLabel = "通道外";
+    if (gateState.layout === "single") {
+      zoneLabel = Math.abs(manualCtrl.z) <= 0.60 ? "1 号门安全区" : manualCtrl.z > 0 ? "入口侧" : "通行侧";
+    } else if (manualCtrl.z > 2.59) zoneLabel = "A 门外";
+    else if (manualCtrl.z >= 1.71) zoneLabel = "A 门安全区";
+    else if (manualCtrl.z > 1.48) zoneLabel = "A 门扇口";
+    else if (manualCtrl.z >= -1.48) zoneLabel = "核验区";
+    else if (manualCtrl.z >= -1.71) zoneLabel = "B 门扇口";
+    else if (manualCtrl.z >= -2.59) zoneLabel = "B 门安全区";
+    else zoneLabel = "B 门外";
+
+    const stEl = document.getElementById("manualStatus");
+    if (manualCtrl.blockedMsg) {
+      stEl.textContent = manualCtrl.blockedMsg;
+      stEl.classList.add("blocked");
+    } else {
+      stEl.textContent = `Z: ${manualCtrl.z >= 0 ? "+" : ""}${manualCtrl.z.toFixed(2)}m · 当前位置: ${zoneLabel}（W/↑ 前进 · S/↓ 后退 · Space 跳跃）`;
+      stEl.classList.remove("blocked");
+    }
+  }
+}
+
+function toggleManualMode(forceVal) {
+  if (activeScenario) return;
+  manualCtrl.enabled = typeof forceVal === "boolean" ? forceVal : !manualCtrl.enabled;
+  if (manualCtrl.enabled) {
+    resetManualPos(3.1, false);
+  } else {
+    walkerMain.visible = false;
+    manualCtrl.keys = { forward: false, backward: false, left: false, right: false };
+    clearSingleManualZone();
+    manualCtrl.inSafeA = false; manualCtrl.inSafeB = false; manualCtrl.inVerify = false;
+    syncVisualFromState();
+  }
+  syncManualUI();
+}
+
+function clearSingleManualZone() {
+  if (gateState.layout !== "single" || !manualCtrl.inSafeA) return;
+  manualCtrl.inSafeA = false;
+  sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 1, zone: 1 });
+}
+
+function resetManualPos(zPos = 3.1, autoEnable = true) {
+  if (activeScenario) return;
+  if (autoEnable && !manualCtrl.enabled) manualCtrl.enabled = true;
+  clearSingleManualZone();
+  manualCtrl.x = 0; manualCtrl.y = 0; manualCtrl.z = zPos; manualCtrl.vy = 0;
+  manualCtrl.inSafeA = false; manualCtrl.inSafeB = false;
+  manualCtrl.inVerify = gateState.layout === "dual" && Math.abs(zPos) < 1.48;
+  manualCtrl.enteredFromDoor = 0;
+  manualCtrl.blockedMsg = "";
+  walkerMain.position.set(0, 0, zPos);
+  walkerMain.visible = true;
+  syncVisualFromState();
+  syncManualUI();
+}
+
+function triggerManualJump() {
+  if (!manualCtrl.enabled) return;
+  if (manualCtrl.y <= 0.01) manualCtrl.vy = 5.4;
+}
+
+function stepManualWalker(dt, now) {
+  if (!manualCtrl.enabled) return;
+  const speed = 1.95;
+  let dz = 0, dx = 0;
+  if (manualCtrl.keys.forward) dz -= speed * dt;
+  if (manualCtrl.keys.backward) dz += speed * dt;
+  if (manualCtrl.keys.left) dx -= 1.2 * dt;
+  if (manualCtrl.keys.right) dx += 1.2 * dt;
+
+  // 垂直跳跃重力
+  if (manualCtrl.y > 0 || manualCtrl.vy !== 0) {
+    manualCtrl.y += manualCtrl.vy * dt;
+    manualCtrl.vy -= 13.5 * dt;
+    if (manualCtrl.y <= 0) { manualCtrl.y = 0; manualCtrl.vy = 0; }
+  }
+
+  const prevZ = manualCtrl.z;
+  let nextZ = Math.max(-3.6, Math.min(3.6, prevZ + dz));
+  let nextX = Math.max(-0.36, Math.min(0.36, manualCtrl.x + dx));
+  let blocked = "";
+
+  // 门扇物理阻挡检测（未起跳高于 0.72m 时检查关闭的门）
+  const collisionOn = document.getElementById("chkDoorCollision").checked;
+  if (collisionOn && manualCtrl.y < 0.72) {
+    for (const { door, status } of Object.values(gateState.doors)) {
+      if (status === 1) continue;
+      const gateZ = activeGateModel().doors[door].leftPivot.position.z;
+      const edge = gateZ + (prevZ >= gateZ ? 0.15 : -0.15);
+      const crossed = prevZ >= gateZ ? prevZ >= edge && nextZ < edge : prevZ <= edge && nextZ > edge;
+      if (!crossed) continue;
+      nextZ = edge;
+      const label = gateState.layout === "single" ? "1 号门" : door === 1 ? "A 门" : "B 门";
+      blocked = `⛔ ${label}已关闭，请先在 IPCDemo 或控制台开门`;
+    }
+  }
+
+  manualCtrl.x = nextX;
+  manualCtrl.z = nextZ;
+  manualCtrl.blockedMsg = blocked;
+
+  // 步态上下轻晃
+  const bob = (dz !== 0 || dx !== 0) && manualCtrl.y === 0 ? Math.abs(Math.sin(now * 0.015)) * 0.045 : 0;
+  walkerMain.position.set(manualCtrl.x, manualCtrl.y + bob, manualCtrl.z);
+  walkerMain.visible = true;
+
+  if (gateState.layout === "single") {
+    const inSafetyZone = Math.abs(nextZ) <= 0.60;
+    if (inSafetyZone !== manualCtrl.inSafeA) {
+      manualCtrl.inSafeA = inSafetyZone;
+      if (inSafetyZone) {
+        manualCtrl.enteredFromDoor = prevZ > 0 ? 1 : 2;
+        sendEvEvent("EVENT_SAFETY_ZONE_OCCUPIED", { door: 1, zone: 1 });
+      } else {
+        sendEvEvent("EVENT_SAFETY_ZONE_CLEARED", { door: 1, zone: 1 });
+        const exitSide = nextZ > 0 ? 1 : 2;
+        if (manualCtrl.enteredFromDoor && manualCtrl.enteredFromDoor !== exitSide && gateState.doors["1"].status === 1) {
+          reportSinglePass(exitSide === 2);
+        }
+        manualCtrl.enteredFromDoor = 0;
+      }
+    }
+    if (dz !== 0 || dx !== 0 || blocked || manualCtrl.y > 0) syncManualUI();
+    return;
+  }
+
+  // 传感器区域边沿触发
+  let stateChanged = false;
+  const nowSafeA = nextZ >= 1.71 && nextZ <= 2.59 && manualCtrl.y < 0.72;
+  if (nowSafeA !== manualCtrl.inSafeA) {
+    manualCtrl.inSafeA = nowSafeA;
+    stateChanged = true;
+    sendEvEvent(nowSafeA ? "EVENT_SAFETY_ZONE_OCCUPIED" : "EVENT_SAFETY_ZONE_CLEARED", { door: 1, zone: 1 });
+  }
+
+  const nowSafeB = nextZ <= -1.71 && nextZ >= -2.59 && manualCtrl.y < 0.72;
+  if (nowSafeB !== manualCtrl.inSafeB) {
+    manualCtrl.inSafeB = nowSafeB;
+    stateChanged = true;
+    sendEvEvent(nowSafeB ? "EVENT_SAFETY_ZONE_OCCUPIED" : "EVENT_SAFETY_ZONE_CLEARED", { door: 2, zone: 1 });
+  }
+
+  const nowVerify = nextZ > -1.48 && nextZ < 1.48;
+  if (!manualCtrl.inVerify && nowVerify) {
+    const fromDoor = prevZ >= 0 ? 1 : 2;
+    manualCtrl.inVerify = true;
+    manualCtrl.enteredFromDoor = fromDoor;
+    sendEvEvent("EVENT_ENTER", { door: fromDoor });
+    if (gateState.doors[String(fromDoor)].status !== 1) {
+      sendEvEvent("EVENT_BREAK_IN", {});
+      sendEvEvent("EVENT_INTRUSION", {});
+      playBuzzerSound(8);
+    }
+    stateChanged = true;
+  } else if (manualCtrl.inVerify && !nowVerify) {
+    const exitDoor = nextZ <= -1.48 ? 2 : 1;
+    manualCtrl.inVerify = false;
+    sendEvEvent("EVENT_EXIT", { door: exitDoor });
+    sendEvEvent("EVENT_CLEAN", {});
+    if (gateState.doors[String(exitDoor)].status !== 1) {
+      sendEvEvent("EVENT_BREAK_IN", {});
+      sendEvEvent("EVENT_INTRUSION", {});
+      playBuzzerSound(8);
+    } else if (manualCtrl.enteredFromDoor === 1 && exitDoor === 2) {
+      gateState.counts["1"].enterTotal += 1;
+      gateState.counts.area2 += 1;
+      sendEvEvent("EVENT_COUNT_SYNC", { doorId: 1, enterTotal: gateState.counts["1"].enterTotal, leaveTotal: gateState.counts["1"].leaveTotal });
+      sendEvEvent("EVENT_AREA_PERSON_COUNT", [{ area: 1, count: gateState.counts.area1 }, { area: 2, count: gateState.counts.area2 }]);
+    } else if (manualCtrl.enteredFromDoor === 2 && exitDoor === 1) {
+      gateState.counts["2"].leaveTotal += 1;
+      sendEvEvent("EVENT_COUNT_SYNC", { doorId: 2, enterTotal: gateState.counts["2"].enterTotal, leaveTotal: gateState.counts["2"].leaveTotal });
+    }
+    manualCtrl.enteredFromDoor = 0;
+    stateChanged = true;
+  }
+
+  if (stateChanged) syncVisualFromState();
+  if (dz !== 0 || dx !== 0 || blocked || manualCtrl.y > 0) syncManualUI();
+}
+
+/* =====================================================================
+ * 7. 主渲染循环与 UI 绑定
+ * ===================================================================== */
+let prevTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - prevTime) / 1000);
+  prevTime = now;
+
+  stepManualWalker(dt, now);
+  const model = activeGateModel();
+
+  // 平滑插值当前通道的门扇角度
+  for (const d of Object.values(model.doors)) {
+    d.angle += (d.targetAngle - d.angle) * Math.min(1, dt * 10);
+    d.leftPivot.rotation.y = d.angle;
+    d.rightPivot.rotation.y = -d.angle;
+  }
+
+  // FR 人脸扫脸光环呼吸动画
+  if (frPulseTimer > 0) {
+    frPulseTimer = Math.max(0, frPulseTimer - dt);
+    const pulse = 1.6 + Math.sin(now * 0.02) * 0.9;
+    frRingMat.emissive.setHex(0x10b981);
+    frRingMat.emissiveIntensity = pulse;
+  } else {
+    frRingMat.emissive.setHex(0x38bdf8);
+    frRingMat.emissiveIntensity = 0.45;
+  }
+
+  // 报警时闪烁红外线光束
+  const isAlarm = gateState.alarm.mantrap || gateState.alarm.break_in;
+  model.beams.forEach(({ material }) => {
+    material.opacity = isAlarm ? (0.45 + 0.45 * Math.sin(now * 0.018)) : 0.22;
+  });
+
+  renderer.render(scene, camera);
+}
+
+function selectPanel(tab) {
+  document.querySelectorAll(".panel-tab").forEach(button => {
+    button.classList.toggle("active", button.dataset.tab === tab);
+  });
+  document.querySelectorAll(".tab-pane").forEach(panel => {
+    panel.classList.toggle("active", panel.id === `tab-${tab}`);
+  });
+}
+
+function initUI() {
+  document.querySelectorAll("#gateLayoutToggle button").forEach(button => {
+    button.addEventListener("click", () => setGateLayout(button.dataset.layout));
+  });
+  document.querySelectorAll(".panel-tab").forEach(btn => {
+    btn.addEventListener("click", () => selectPanel(btn.dataset.tab));
+  });
+  document.querySelectorAll("[data-single-test]").forEach(button => {
+    button.addEventListener("click", () => runScenario(button.dataset.singleTest));
+  });
+
+  // 9 组 Buzzer 按钮
+  document.getElementById("buzzerBtns").innerHTML = BUZZER_LABELS.map((txt, idx) =>
+    `<button class="btn" onclick="sendIpcCmd('PLAY_BUZZER', {voice:${idx}}, 'Play Buzzer')">${txt}</button>`
+  ).join("");
+
+  document.getElementById("soundToggle").addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    document.getElementById("soundToggle").textContent = soundEnabled ? "🔊 音效: 开" : "🔇 音效: 关";
+  });
+
+  document.getElementById("resetSimBtn").addEventListener("click", () => {
+    if (requestedLayout) return;
+    stopScenario();
+    setSingleTestResult("选择一项测试。");
+    if (manualCtrl.enabled) toggleManualMode(false);
+    if (bridgeConnected()) {
+      ws.send(JSON.stringify({ action: "reset_state" }));
+    } else {
+      gateState = defaultGateState(gateState.layout);
+      syncVisualFromState();
+    }
+  });
+
+  // 手动模式键盘与长按按钮绑定
+  const keyMap = { KeyW: "forward", ArrowUp: "forward", KeyS: "backward", ArrowDown: "backward", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right" };
+  window.addEventListener("keydown", e => {
+    if (!manualCtrl.enabled) return;
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+    if (keyMap[e.code]) { e.preventDefault(); manualCtrl.keys[keyMap[e.code]] = true; }
+    else if (e.code === "Space" && document.activeElement?.tagName !== "BUTTON") {
+      e.preventDefault();
+      triggerManualJump();
+    }
+  });
+  window.addEventListener("keyup", e => {
+    if (keyMap[e.code]) manualCtrl.keys[keyMap[e.code]] = false;
+  });
+
+  const bindHoldBtn = (elId, dirKey) => {
+    const el = document.getElementById(elId);
+    const start = e => { e.preventDefault(); manualCtrl.keys[dirKey] = true; };
+    const stop = () => { manualCtrl.keys[dirKey] = false; };
+    el.addEventListener("pointerdown", start);
+    el.addEventListener("pointerup", stop);
+    el.addEventListener("pointerleave", stop);
+    el.addEventListener("pointercancel", stop);
+  };
+  bindHoldBtn("btnHoldForward", "forward");
+  bindHoldBtn("btnHoldBackward", "backward");
+  document.getElementById("btnManualJump").addEventListener("click", triggerManualJump);
+
+  refreshLedColorOpts();
+  resizeCanvas();
+  updateCamera();
+  syncVisualFromState();
+  connectWS();
+  requestAnimationFrame(animate);
+}
+
+initUI();
+</script>
+</body>
+</html>

@@ -1,0 +1,536 @@
+/* RS-232 / RS-485 3D 实验室作用域样式（全部限定在 .rs3d-scope 下，零污染主页面） */
+.rs3d-scope { display: none; height: calc(100vh - 56px); width: 100%; overflow-y: auto; }
+.rs3d-scope.active { display: block; }
+.rs3d-scope {
+      --bg-page: #0a101d;
+      --bg-panel: #10192b;
+      --bg-panel-elev: #152138;
+      --bg-canvas: #070c17;
+      --border: #22324f;
+      --border-strong: #31486f;
+      --text-primary: #edf2f9;
+      --text-secondary: #a8bad4;
+      --text-muted: #7084a3;
+      --accent-232: #38bdf8;
+      --accent-232-rx: #fb7185;
+      --accent-485-a: #f59e0b;
+      --accent-485-b: #2dd4bf;
+      --accent-diff: #34d399;
+      --accent-warn: #fbbf24;
+      --accent-danger: #f43f5e;
+      --grid-line: rgba(148, 163, 184, 0.06);
+      --font-display: "Bahnschrift", "DIN Alternate", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+      --font-sans: "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+      --radius: 10px;
+      --shadow: 0 10px 32px rgba(0, 0, 0, 0.38);
+    }
+.rs3d-scope[data-theme="light"] {
+      --bg-page: #f3f6fa;
+      --bg-panel: #ffffff;
+      --bg-panel-elev: #f6f9fc;
+      --bg-canvas: #0c1526; 
+      --border: #dce4ef;
+      --border-strong: #bdcadb;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent-232: #0284c7;
+      --accent-232-rx: #e11d48;
+      --accent-485-a: #d97706;
+      --accent-485-b: #0d9488;
+      --accent-diff: #059669;
+      --grid-line: rgba(15, 23, 42, 0.035);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+    }
+.rs3d-scope *, .rs3d-scope *::before, .rs3d-scope *::after { box-sizing: border-box; }
+.rs3d-scope { scroll-behavior: smooth; }
+.rs3d-scope {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 4%, rgba(245, 158, 11, 0.07), transparent 34%),
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: auto, auto, 32px 32px, 32px 32px;
+      color: var(--text-primary);
+      line-height: 1.62;
+    }
+.rs3d-scope .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      min-height: 60px;
+      background: color-mix(in srgb, var(--bg-panel) 90%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 20px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+.rs3d-scope .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+.rs3d-scope .brand-chip {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 11.5px;
+      letter-spacing: 0.04em;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(245, 158, 11, 0.22));
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+    }
+.rs3d-scope .brand-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: 0.01em; }
+.rs3d-scope .brand-sub { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+.rs3d-scope .mode-tabs {
+      display: flex;
+      align-items: center;
+      background: var(--bg-panel-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+.rs3d-scope .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+      transition: background 0.16s, color 0.16s;
+    }
+.rs3d-scope .mode-tab:hover { color: var(--text-primary); }
+.rs3d-scope .mode-tab.active[data-mode="232"] { background: rgba(56, 189, 248, 0.18); color: var(--accent-232); }
+.rs3d-scope .mode-tab.active[data-mode="485"] { background: rgba(245, 158, 11, 0.18); color: var(--accent-485-a); }
+.rs3d-scope .mode-tab.active[data-mode="compare"] { background: rgba(52, 211, 153, 0.18); color: var(--accent-diff); }
+.rs3d-scope .top-actions { display: flex; align-items: center; gap: 8px; }
+.rs3d-scope .btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel-elev);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      text-decoration: none;
+      font-family: inherit;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+.rs3d-scope .btn:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.rs3d-scope .btn-send {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      border-color: transparent;
+      color: #ffffff;
+      font-weight: 700;
+    }
+.rs3d-scope .btn-send:hover { filter: brightness(1.08); color: #ffffff; }
+.rs3d-scope .btn-amber {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: var(--accent-485-a);
+    }
+.rs3d-scope .btn-amber:hover { background: rgba(245, 158, 11, 0.24); color: var(--accent-485-a); }
+.rs3d-scope .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 64px;
+    }
+.rs3d-scope .lab-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(320px, 0.95fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+@media (max-width: 1080px) {
+.rs3d-scope .lab-grid { grid-template-columns: 1fr; }
+}
+.rs3d-scope .stage-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+    }
+.rs3d-scope .stage-viewport {
+      position: relative;
+      height: 490px;
+      background: var(--bg-canvas);
+      overflow: hidden;
+    }
+@media (max-width: 640px) {
+.rs3d-scope .stage-viewport { height: 320px; }
+.rs3d-scope .hud-top { top: 8px; left: 8px; right: 8px; flex-direction: column; gap: 5px; }
+.rs3d-scope .hud-pill { padding: 3px 7px; font-size: 10.5px; gap: 5px; }
+.rs3d-scope #hudHint { display: none; }
+.rs3d-scope .hud-legend { bottom: 6px; left: 8px; right: 8px; }
+.rs3d-scope #hudLegend { display: none; }
+.rs3d-scope .brand-sub { display: none; }
+.rs3d-scope .mode-tab { padding: 5px 8px; font-size: 11.5px; }
+.rs3d-scope .cam-btn { padding: 2px 6px; font-size: 10px; }
+}
+.rs3d-scope #sceneCanvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.rs3d-scope #sceneCanvas:active { cursor: grabbing; }
+.rs3d-scope .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+    }
+.rs3d-scope .hud-pill {
+      pointer-events: auto;
+      background: rgba(7, 12, 23, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #e2e8f0;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+.rs3d-scope .cam-btns { display: flex; gap: 4px; }
+.rs3d-scope .cam-btn {
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.7);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 3px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+.rs3d-scope .cam-btn:hover { background: rgba(56, 189, 248, 0.22); color: #ffffff; border-color: #38bdf8; }
+.rs3d-scope .hud-legend {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+.rs3d-scope .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.rs3d-scope .ctrl-bar {
+      padding: 12px 14px;
+      background: var(--bg-panel-elev);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+.rs3d-scope .ctrl-group { display: flex; flex-direction: column; gap: 4px; }
+.rs3d-scope .ctrl-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+    }
+.rs3d-scope .ctrl-input, .rs3d-scope .ctrl-select {
+      height: 32px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      padding: 0 9px;
+      font-size: 12.5px;
+      font-family: var(--font-mono);
+      outline: none;
+    }
+.rs3d-scope .ctrl-input:focus, .rs3d-scope .ctrl-select:focus { border-color: var(--accent-232); }
+.rs3d-scope .slider-row { display: flex; align-items: center; gap: 8px; height: 32px; }
+.rs3d-scope input[type="range"] { width: 100%; accent-color: var(--accent-485-a); cursor: pointer; }
+.rs3d-scope .toggle-pill {
+      height: 32px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      color: var(--text-secondary);
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: inherit;
+    }
+.rs3d-scope .toggle-pill.on {
+      border-color: var(--accent-diff);
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--accent-diff);
+    }
+.rs3d-scope .toggle-pill.danger-on {
+      border-color: var(--accent-danger);
+      background: rgba(244, 63, 94, 0.14);
+      color: var(--accent-danger);
+    }
+.rs3d-scope .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+.rs3d-scope .panel-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      box-shadow: var(--shadow);
+    }
+.rs3d-scope .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+.rs3d-scope .panel-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+.rs3d-scope .status-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      border: 1px solid var(--border-strong);
+      color: var(--accent-diff);
+      background: rgba(52, 211, 153, 0.12);
+    }
+.rs3d-scope .status-tag.err {
+      color: var(--accent-danger);
+      border-color: rgba(244, 63, 94, 0.5);
+      background: rgba(244, 63, 94, 0.14);
+    }
+.rs3d-scope .status-tag.warn {
+      color: var(--accent-warn);
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.12);
+    }
+.rs3d-scope .scope-wrap {
+      background: #060b14;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 8px;
+      overflow: hidden;
+      height: 224px;
+    }
+.rs3d-scope #scopeCanvas { width: 100%; height: 100%; display: block; }
+.rs3d-scope .bit-strip {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 8px;
+    }
+.rs3d-scope .bit-cell {
+      border: 1px solid var(--border);
+      background: var(--bg-panel-elev);
+      border-radius: 5px;
+      padding: 5px 2px;
+      text-align: center;
+      font-family: var(--font-mono);
+      transition: transform 0.12s, border-color 0.12s, background 0.12s;
+    }
+.rs3d-scope .bit-cell .b-lbl { font-size: 9.5px; color: var(--text-muted); display: block; }
+.rs3d-scope .bit-cell .b-val { font-size: 13px; font-weight: 800; }
+.rs3d-scope .bit-cell.start { border-color: rgba(56, 189, 248, 0.4); }
+.rs3d-scope .bit-cell.stop { border-color: rgba(52, 211, 153, 0.4); }
+.rs3d-scope .bit-cell.active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--accent-232);
+      transform: translateY(-2px);
+    }
+.rs3d-scope .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+.rs3d-scope .metric-card {
+      background: var(--bg-panel-elev);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+    }
+.rs3d-scope .metric-k { font-size: 10.5px; color: var(--text-muted); font-family: var(--font-mono); }
+.rs3d-scope .metric-v { font-size: 14.5px; font-weight: 800; font-family: var(--font-mono); margin-top: 2px; }
+.rs3d-scope .log-box {
+      background: #060b14;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 7px;
+      padding: 8px 10px;
+      height: 112px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 11.2px;
+      line-height: 1.55;
+      color: #b7c8e0;
+    }
+.rs3d-scope .log-line { white-space: pre-wrap; }
+.rs3d-scope .log-err { color: #fb7185; }
+.rs3d-scope .log-ok { color: #34d399; }
+.rs3d-scope .log-tx { color: #38bdf8; }
+.rs3d-scope .log-485 { color: #fbbf24; }
+.rs3d-scope .section-head {
+      margin: 30px 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+.rs3d-scope .section-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+.rs3d-scope .section-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--bg-panel);
+    }
+.rs3d-scope .exp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+.rs3d-scope .exp-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+.rs3d-scope .exp-num { font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--accent-485-a); letter-spacing: 0.05em; }
+.rs3d-scope .exp-card h3 { margin: 4px 0 6px; font-size: 14.5px; }
+.rs3d-scope .exp-card p { margin: 0; font-size: 12.8px; color: var(--text-secondary); }
+.rs3d-scope .tutorial-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+@media (max-width: 900px) {
+.rs3d-scope .tutorial-grid { grid-template-columns: 1fr; }
+}
+.rs3d-scope .tut-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+.rs3d-scope .tut-card h3 { margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.rs3d-scope .tut-card p, .rs3d-scope .tut-card li { font-size: 13px; color: var(--text-secondary); }
+.rs3d-scope .tut-card ul { margin: 6px 0; padding-left: 18px; }
+.rs3d-scope .tut-card code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-232);
+    }
+.rs3d-scope[data-theme="light"] .tut-card code { background: #e0f2fe; }
+.rs3d-scope .svg-box {
+      margin-top: 10px;
+      background: #081120;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 8px;
+      padding: 10px;
+      overflow-x: auto;
+    }
+.rs3d-scope .svg-box svg { width: 100%; height: auto; display: block; min-width: 300px; }
+.rs3d-scope table.spec-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+    }
+.rs3d-scope table.spec-tbl th, .rs3d-scope table.spec-tbl td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+.rs3d-scope table.spec-tbl th { background: var(--bg-panel-elev); color: var(--text-primary); font-weight: 700; }
+.rs3d-scope table.spec-tbl td { color: var(--text-secondary); }
+.rs3d-scope .tbl-wrap { overflow-x: auto; border-radius: 8px; }
+.rs3d-scope .hub-bar {
+      margin-top: 26px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+.rs3d-scope .hub-links { display: flex; flex-wrap: wrap; gap: 7px; }
+.rs3d-scope .webgl-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: #08101e;
+      color: #e2e8f0;
+      font-size: 14px;
+    }
+.rs3d-scope .topbar { position: static; height: auto; min-height: 54px; flex-wrap: wrap; padding: 8px 18px; }
+@media (max-width: 960px) { .rs3d-scope { height: auto; } }
